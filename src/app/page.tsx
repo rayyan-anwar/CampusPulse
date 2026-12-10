@@ -222,9 +222,59 @@ export default function Home() {
 
   async function loadMonthlyReport() {
     if (!supabase) return;
-    const { data, error } = await supabase.rpc("monthly_attendance_report", { p_month: `${reportMonth}-01`, p_class_id: null });
+    const [{ data, error }, { data: registerData, error: registerError }] = await Promise.all([
+      supabase.rpc("monthly_attendance_report", { p_month: `${reportMonth}-01`, p_class_id: null }),
+      supabase.rpc("monthly_attendance_register", { p_month: `${reportMonth}-01`, p_class_id: null })
+    ]);
     if (error) setNotice({ kind: "error", text: error.message });
     else setReport((data ?? []) as ReportRow[]);
+    if (registerError) setNotice({ kind: "error", text: registerError.message });
+    else setRegisterRows((registerData ?? []) as RegisterRow[]);
+  }
+
+  async function saveCollegeSettings(event: React.FormEvent) {
+    event.preventDefault();
+    if (!supabase || !profile || profile.role !== "admin") return;
+    setBusy(true);
+    let logoUrl = collegeSettings?.logo_url ?? null;
+    if (logoFile) {
+      if (!["image/png", "image/jpeg", "image/webp", "image/svg+xml"].includes(logoFile.type) || logoFile.size > 2 * 1024 * 1024) {
+        setBusy(false);
+        setNotice({ kind: "error", text: "Choose a PNG, JPG, WEBP or SVG logo up to 2 MB." });
+        return;
+      }
+      const extension = logoFile.name.split(".").pop()?.toLowerCase() || "png";
+      const path = `${profile.college_id}/college-logo.${extension}`;
+      const { error: uploadError } = await supabase.storage.from("college-assets").upload(path, logoFile, { upsert: true, contentType: logoFile.type });
+      if (uploadError) { setBusy(false); setNotice({ kind: "error", text: uploadError.message }); return; }
+      logoUrl = supabase.storage.from("college-assets").getPublicUrl(path).data.publicUrl;
+    }
+    const { error } = await supabase.rpc("admin_update_college_settings", {
+      p_college_name: collegeNameDraft, p_academic_year: academicYearDraft, p_logo_url: logoUrl ?? ""
+    });
+    setBusy(false);
+    if (error) setNotice({ kind: "error", text: error.message });
+    else {
+      setCollegeSettings({ college_name: collegeNameDraft.trim(), academic_year: academicYearDraft.trim(), logo_url: logoUrl });
+      setLogoFile(null);
+      setNotice({ kind: "success", text: "College name, logo and academic year saved permanently." });
+    }
+  }
+
+  async function assignHoliday(event: React.FormEvent) {
+    event.preventDefault();
+    if (!supabase) return;
+    setBusy(true);
+    const { error } = await supabase.rpc("create_college_holiday", {
+      p_holiday_date: holidayDate, p_class_id: holidayClassId || null, p_reason: holidayReason
+    });
+    setBusy(false);
+    if (error) setNotice({ kind: "error", text: error.message });
+    else {
+      setHolidayReason("");
+      setNotice({ kind: "success", text: "Holiday saved. It will appear in the monthly register." });
+      if (registerRows.length) await loadMonthlyReport();
+    }
   }
 
   function downloadCsv(filename: string, rows: string[][]) {
@@ -245,6 +295,13 @@ export default function Home() {
     downloadCsv(`campuspulse-monthly-report-${reportMonth}.csv`, [
       ["Class", "Section", "Student", "Roll number", "Sessions", "Present", "Attendance %"],
       ...report.map(row => [row.class_name, row.section ?? "", row.student_name, row.roll_number ?? "", String(row.total_sessions), String(row.present_count), String(row.attendance_percent)])
+    ]);
+  }
+
+  function exportMonthlyRegister() {
+    downloadCsv(`campuspulse-attendance-register-${reportMonth}.csv`, [
+      ["Date", "Class", "Section", "Roll number", "Student", "Status", "Holiday reason"],
+      ...registerRows.map(row => [row.attendance_date, row.class_name, row.section ?? "", row.roll_number ?? "", row.student_name, row.status, row.holiday_reason ?? ""])
     ]);
   }
 
