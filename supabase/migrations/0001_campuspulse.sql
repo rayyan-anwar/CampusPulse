@@ -11,6 +11,22 @@ create table public.audit_log(id bigint generated always as identity primary key
 create index attendance_sessions_class_started_idx on public.attendance_sessions(class_id,started_at desc);
 create index attendance_records_student_idx on public.attendance_records(student_id);
 create index classes_teacher_idx on public.classes(teacher_id);
+create or replace function public.can_read_profile(target_user uuid)
+returns boolean language sql stable security definer set search_path=public as $
+ select exists(
+   select 1 from public.profiles me
+   where me.id=auth.uid() and (
+     me.id=target_user or me.role='admin' or exists(
+       select 1 from public.classes c
+       join public.enrollments e on e.class_id=c.id
+       where c.teacher_id=me.id and e.student_id=target_user
+     )
+   )
+ );
+$;
+revoke all on function public.can_read_profile(uuid) from public;
+grant execute on function public.can_read_profile(uuid) to authenticated;
+
 create or replace function public.handle_new_user() returns trigger language plpgsql security definer set search_path=public as $$
 declare v_college uuid;
 begin
@@ -55,7 +71,7 @@ alter table public.attendance_sessions enable row level security;
 alter table public.attendance_records enable row level security;
 alter table public.audit_log enable row level security;
 create policy "college members read settings" on public.college_settings for select using(exists(select 1 from public.profiles p where p.id=auth.uid() and p.college_id=college_settings.id));
-create policy "own profile and admin profiles" on public.profiles for select using(id=auth.uid() or exists(select 1 from public.profiles me where me.id=auth.uid() and me.college_id=profiles.college_id and me.role='admin'));
+create policy "authorized members read profiles" on public.profiles for select using(public.can_read_profile(id));
 create policy "members read classes" on public.classes for select using(exists(select 1 from public.profiles p where p.id=auth.uid() and p.college_id=classes.college_id) and (teacher_id=auth.uid() or exists(select 1 from public.enrollments e where e.class_id=classes.id and e.student_id=auth.uid()) or exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='admin')));
 create policy "class members read enrollments" on public.enrollments for select using(student_id=auth.uid() or exists(select 1 from public.classes c where c.id=enrollments.class_id and c.teacher_id=auth.uid()) or exists(select 1 from public.profiles p join public.classes c on c.college_id=p.college_id where p.id=auth.uid() and p.role='admin' and c.id=enrollments.class_id));
 create policy "members read sessions" on public.attendance_sessions for select using(teacher_id=auth.uid() or exists(select 1 from public.enrollments e where e.class_id=attendance_sessions.class_id and e.student_id=auth.uid()) or exists(select 1 from public.profiles p join public.classes c on c.college_id=p.college_id where p.id=auth.uid() and p.role='admin' and c.id=attendance_sessions.class_id));
