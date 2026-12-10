@@ -28,7 +28,8 @@ A single-college attendance portal for one institution's students, teachers and 
    - `supabase/migrations/0003_attendance_history.sql`
    - `supabase/migrations/0004_audited_attendance_corrections.sql`
    - `supabase/migrations/0005_history_record_id.sql`
-   - `supabase/migrations/0006_college_identity_holidays_monthly_register.sql`\n   - `supabase/migrations/0007_india_timezone_monthly_summary.sql`
+   - `supabase/migrations/0006_college_identity_holidays_monthly_register.sql`
+   - `supabase/migrations/0007_india_timezone_monthly_summary.sql`
 3. Insert the college row:
    `INSERT INTO public.college_settings (college_name,academic_year) VALUES ('Your College Name','2026-2027');`
 4. Create the first Auth user from Supabase Dashboard → Authentication → Users (do not use the invitation form for bootstrap). The trigger creates its student profile. Promote that profile to admin in SQL:
