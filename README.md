@@ -38,6 +38,8 @@ A single-college attendance portal for one institution's students, teachers and 
    - `supabase/migrations/0013_private_student_details_access.sql`
    - `supabase/migrations/0014_sanitized_teacher_profile_queue.sql`
    - `supabase/migrations/0015_student_auth_lookup_permissions.sql`
+   - `supabase/migrations/0016_clear_student_id_on_role_change.sql`
+   - `supabase/migrations/0017_restrict_legacy_profile_rpcs.sql`
 3. A placeholder college setup row is created for the first administrator. In a fresh project, insert one row before creating the first Auth user:
    `INSERT INTO public.college_settings (college_name,academic_year) VALUES ('College Setup Pending','2026-2027');`
    The administrator replaces this placeholder from the College Identity panel after first login.
