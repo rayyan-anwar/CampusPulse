@@ -30,3 +30,21 @@
  .register-table{font-size:8px;white-space:normal}
  .register-table th,.register-table td{padding:5px;border:1px solid #ddd}
 }
+
+.print-only{display:none}
+@media print{
+ .dashboard .dash-wrap>*:not(.monthly-register-panel){display:none!important}
+ .monthly-register-panel{display:block!important;border:0!important;padding:0!important;box-shadow:none!important}
+ .monthly-register-panel .panel-heading{display:none!important}
+ .print-only{display:block!important;margin-bottom:18px}
+ .print-brand{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+ .print-brand img{width:52px;height:52px;object-fit:contain}
+ .print-brand div{display:grid;gap:4px}
+ .print-brand strong{font:800 18px Manrope}
+ .print-brand span,.print-only p{font-size:10px;color:#555}
+ .print-only h2{font-size:18px;margin:8px 0}
+ .monthly-register-panel .inline-form{display:none!important}
+ .monthly-register-panel .table-wrap{overflow:visible!important}
+ .monthly-register-panel .register-table{width:100%;font-size:8px;white-space:normal}
+ .monthly-register-panel .register-table th,.monthly-register-panel .register-table td{padding:5px;border:1px solid #bbb}
+}
