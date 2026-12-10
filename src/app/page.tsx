@@ -176,8 +176,11 @@ export default function Home() {
 
   async function loadRegister() {
     if (!sessionId) { setNotice({ kind: "error", text: "Start or enter a session ID first." }); return; }
-    await loadHistory();
-    setAttendanceRows(history.filter(row => row.session_id === sessionId));
+    if (!supabase) return;
+    const { data, error } = await supabase.rpc("attendance_history", { p_from: null, p_to: null });
+    if (error) { setNotice({ kind: "error", text: error.message }); return; }
+    setHistory((data ?? []) as HistoryRow[]);
+    setAttendanceRows(((data ?? []) as HistoryRow[]).filter(row => row.session_id === sessionId));
   }
 
   async function loadMonthlyReport() {
