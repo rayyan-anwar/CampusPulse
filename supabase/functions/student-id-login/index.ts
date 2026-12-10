@@ -8,7 +8,7 @@ Deno.serve(async req => {
   try {
     const { student_id, password } = await req.json();
     const id = String(student_id ?? "").trim().toUpperCase();
-    if (!/^CP\\d{10}$/.test(id) || typeof password !== "string" || password.length < 8) {
+    if (!/^CP\d{10}$/.test(id) || typeof password !== "string" || password.length < 8) {
       return Response.json({ error: "Enter a valid Student ID and password." }, { status: 400, headers: cors });
     }
     const url = Deno.env.get("SUPABASE_URL")!;
