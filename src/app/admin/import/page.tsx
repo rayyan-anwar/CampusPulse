@@ -46,7 +46,7 @@ export default function StudentImportPage() {
     const sheet=workbook.worksheets[0];
     if(!sheet){setMessage("No worksheet found in this workbook.");return;}
     const columnHeaders:string[]=[];
-    sheet.getRow(1).eachCell((cell,col)=>{columnHeaders[col-1]=String(cell.text||cell.value||"").trim().toLowerCase().replace(/[\\s-]+/g,"_");});
+    sheet.getRow(1).eachCell((cell,col)=>{columnHeaders[col-1]=String(cell.text||cell.value||"").trim().toLowerCase().replace(/[\s-]+/g,"_");});
     sheet.eachRow((row,rowNumber)=>{
      if(rowNumber===1)return;
      const item:Record<string,string>={};
@@ -85,7 +85,7 @@ export default function StudentImportPage() {
   if(!result?.imported?.length)return;
   const lines=[["Student ID","Student Name","Roll Number","Temporary Password"],...result.imported.map(s=>[s.student_id,s.full_name,s.roll_number,s.temporary_password])];
   const csv=lines.map(line=>line.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");
-  const url=URL.createObjectURL(new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
+  const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
   const a=document.createElement("a");a.href=url;a.download="CampusPulse-student-login-credentials.csv";a.click();URL.revokeObjectURL(url);
  }
  if(!supabase)return <main className="dashboard"><section className="panel">Supabase is not configured.</section></main>;
