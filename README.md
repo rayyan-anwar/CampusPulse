@@ -40,6 +40,8 @@ A single-college attendance portal for one institution's students, teachers and 
    - `supabase/migrations/0015_student_auth_lookup_permissions.sql`
    - `supabase/migrations/0016_clear_student_id_on_role_change.sql`
    - `supabase/migrations/0017_restrict_legacy_profile_rpcs.sql`
+   - `supabase/migrations/0018_deny_public_student_auth_lookup.sql`
+   - `supabase/migrations/0019_one_time_admin_bootstrap.sql`
 3. A placeholder college setup row is created for the first administrator. In a fresh project, insert one row before creating the first Auth user:
    `INSERT INTO public.college_settings (college_name,academic_year) VALUES ('College Setup Pending','2026-2027');`
    The administrator replaces this placeholder from the College Identity panel after first login.
@@ -61,8 +63,9 @@ Students see their own attendance history. Teachers see history and monthly summ
 ## Important operational notes
 
 - Supabase must be configured and all migrations applied before the portal works.
-- The first administrator must be promoted manually once in SQL. The initial account is created from Supabase Dashboard → Authentication → Users, then promoted by setting its profile role to `admin`. Never commit credentials or expose the service-role key. Configure the permanent college name, academic year and logo from the Admin → College Identity panel. The logo is stored in the `college-assets` public bucket (maximum 2 MB).
+- The first administrator must be created by the project owner from Supabase Dashboard → Authentication → Users, then promoted once in SQL by setting its profile role to `admin`. Migration `0019` prepares a private one-time bootstrap-token store, but it does not create an administrator or issue a token automatically. Never commit credentials or expose the service-role key. Configure the permanent college name, academic year and logo from the Admin → College Identity panel. The logo is stored in the `college-assets` public bucket (maximum 2 MB).
 - The first account bootstrap is intentionally a one-time setup step; secure the Supabase project and admin account before opening registration.
 - Use dummy accounts and test the 10-second check-in, invitation consumption, role boundaries and reports before entering live student data.
+- Automated month-end PDF generation or email delivery is not configured. The monthly register is available in the portal and can be printed or saved as PDF from the browser.
 - This foundation is not a formal security certification. Review Supabase policies and operational controls with the institution before production use.
 - Do not commit student data, credentials, service-role keys or database passwords.
