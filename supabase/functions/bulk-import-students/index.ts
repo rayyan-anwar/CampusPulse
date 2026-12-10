@@ -1,78 +1,68 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
-const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
-const makePassword = () => {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@";
-  const bytes = crypto.getRandomValues(new Uint8Array(20));
-  return Array.from(bytes, b => alphabet[b % alphabet.length]).join("") + "aA7!";
-};
-
-Deno.serve(async req => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return json({ error: "POST required" }, 405);
-  const url = Deno.env.get("SUPABASE_URL")!;
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const authorization = req.headers.get("Authorization") ?? "";
-  if (!authorization.startsWith("Bearer ")) return json({ error: "Administrator sign-in required." }, 401);
-  const userClient = createClient(url, anonKey, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } });
-  const { data: authData, error: authError } = await userClient.auth.getUser(authorization.slice(7));
-  if (authError || !authData.user) return json({ error: "Invalid session." }, 401);
-  const { data: adminProfile } = await userClient.from("profiles").select("id,role,college_id").eq("id", authData.user.id).single();
-  if (adminProfile?.role !== "admin") return json({ error: "Administrator access required." }, 403);
-
-  let payload: { rows?: Record<string, unknown>[]; class_id?: string | null };
-  try { payload = await req.json(); } catch { return json({ error: "Invalid request body." }, 400); }
-  const rows = payload.rows ?? [];
-  if (!Array.isArray(rows) || rows.length < 1 || rows.length > 300) return json({ error: "Upload 1 to 300 student rows per batch." }, 400);
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
-  if (payload.class_id) {
-    const { data: selectedClass } = await admin.from("classes").select("id,college_id").eq("id", payload.class_id).single();
-    if (!selectedClass || selectedClass.college_id !== adminProfile.college_id) return json({ error: "Selected class is not part of this college." }, 400);
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{...cors,"Content-Type":"application/json"}});
+const clean=(v:unknown)=>String(v??"").trim();
+const password=()=>{const chars="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";const bytes=crypto.getRandomValues(new Uint8Array(20));return Array.from(bytes,b=>chars[b%chars.length]).join("")+"aA7!";};
+const validDate=(s:string)=>!s||(/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s)));
+Deno.serve(async req=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ if(req.method!=="POST")return json({error:"POST required"},405);
+ try{
+  const authorization=req.headers.get("Authorization")??"";
+  if(!authorization.startsWith("Bearer "))return json({error:"Administrator sign-in required."},401);
+  const url=Deno.env.get("SUPABASE_URL")!,anonKey=Deno.env.get("SUPABASE_ANON_KEY")!,serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const caller=createClient(url,anonKey,{global:{headers:{Authorization:authorization}},auth:{persistSession:false}});
+  const {data:auth,error:authError}=await caller.auth.getUser(authorization.slice(7));
+  if(authError||!auth.user)return json({error:"Invalid session. Sign in again."},401);
+  const {data:profile,error:profileError}=await caller.from("profiles").select("id,role,college_id").eq("id",auth.user.id).single();
+  if(profileError||profile?.role!=="admin")return json({error:"Administrator access required."},403);
+  const payload=await req.json(),rows=payload?.rows;
+  if(!Array.isArray(rows)||rows.length<1||rows.length>200)return json({error:"Upload 1 to 200 student rows per batch."},400);
+  const admin=createClient(url,serviceKey,{auth:{persistSession:false}});
+  const classId=payload.class_id?String(payload.class_id):null;
+  if(classId){const {data:cl}=await admin.from("classes").select("id,college_id").eq("id",classId).maybeSingle();if(!cl||cl.college_id!==profile.college_id)return json({error:"Selected class does not belong to this college."},400);}
+  const seen=new Set<string>(),valid:Record<string,string|number>[]=[];
+  const failed:{row:number;full_name:string;reason:string}[]=[];
+  rows.forEach((raw:Record<string,unknown>,i:number)=>{
+   const item={full_name:clean(raw.full_name??raw.name),roll_number:clean(raw.roll_number??raw.roll_no),father_name:clean(raw.father_name),mother_name:clean(raw.mother_name),parents_mobile:clean(raw.parents_mobile??raw.parent_mobile),address:clean(raw.address),date_of_birth:clean(raw.date_of_birth??raw.dob),admission_date:clean(raw.admission_date)};
+   let reason="";
+   if(item.full_name.length<2)reason="Full name is required.";
+   else if(!item.roll_number)reason="Roll number is required.";
+   else if(seen.has(item.roll_number.toLowerCase()))reason="Duplicate roll number in this file.";
+   else if(item.parents_mobile&&!/^[+\d][\d\s()-]{7,17}$/.test(item.parents_mobile))reason="Parent mobile number format is invalid.";
+   else if(!validDate(item.date_of_birth)||!validDate(item.admission_date))reason="Dates must use YYYY-MM-DD.";
+   if(reason)failed.push({row:i+2,full_name:item.full_name,reason});else{seen.add(item.roll_number.toLowerCase());valid.push({...item,__row:i+2});}
+  });
+  if(valid.length){
+   const {data:existing}=await admin.from("profiles").select("roll_number").eq("college_id",profile.college_id).in("roll_number",valid.map(x=>String(x.roll_number)));
+   const rolls=new Set((existing??[]).map((x:{roll_number:string|null})=>(x.roll_number??"").toLowerCase()));
+   for(let i=valid.length-1;i>=0;i--){if(rolls.has(String(valid[i].roll_number).toLowerCase())){failed.push({row:Number(valid[i].__row),full_name:String(valid[i].full_name),reason:"Roll number already exists in this college."});valid.splice(i,1);}}
   }
-
-  const imported: Record<string, unknown>[] = [];
-  const failed: Record<string, unknown>[] = [];
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i];
-    const fullName = String(row.full_name ?? row.name ?? "").trim();
-    const rollNumber = String(row.roll_number ?? row.roll_no ?? "").trim();
-    if (fullName.length < 2) { failed.push({ row: i + 2, reason: "Full name is required." }); continue; }
-    try {
-      const { data: studentId, error: idError } = await userClient.rpc("admin_next_student_id");
-      if (idError || !studentId) throw new Error(idError?.message ?? "Could not generate Student ID.");
-      const { data: inviteCode, error: inviteError } = await userClient.rpc("admin_generate_invite", { p_role: "student" });
-      if (inviteError || !inviteCode) throw new Error(inviteError?.message ?? "Could not create registration invitation.");
-      const password = makePassword();
-      const emailAlias = `${String(studentId).toLowerCase()}@login.campuspulse.invalid`;
-      const { data: created, error: createError } = await admin.auth.admin.createUser({
-        email: emailAlias, password, email_confirm: true,
-        user_metadata: { full_name: fullName, invite_code: inviteCode }
-      });
-      if (createError || !created.user) throw new Error(createError?.message ?? "Could not create student account.");
-      const { error: profileError } = await admin.from("profiles").update({ student_id: studentId, roll_number: rollNumber || null })
-        .eq("id", created.user.id).eq("college_id", adminProfile.college_id);
-      if (profileError) throw new Error(profileError.message);
-      const { error: privateError } = await admin.from("student_private_details").upsert({
-        student_id: created.user.id,
-        father_name: String(row.father_name ?? "").trim() || null,
-        mother_name: String(row.mother_name ?? "").trim() || null,
-        parents_mobile: String(row.parents_mobile ?? row.parent_mobile ?? "").trim() || null,
-        address: String(row.address ?? "").trim() || null,
-        date_of_birth: String(row.date_of_birth ?? row.dob ?? "").trim() || null,
-        admission_date: String(row.admission_date ?? "").trim() || null
-      });
-      if (privateError) throw new Error(privateError.message);
-      if (payload.class_id) {
-        const { error: enrollmentError } = await admin.from("enrollments").insert({ class_id: payload.class_id, student_id: created.user.id });
-        if (enrollmentError) throw new Error(enrollmentError.message);
-      }
-      imported.push({ row: i + 2, student_id: studentId, full_name: fullName, roll_number: rollNumber, temporary_password: password });
-    } catch (error) {
-      failed.push({ row: i + 2, full_name: fullName, reason: error instanceof Error ? error.message : "Import failed." });
-    }
+  const imported:{student_id:string;full_name:string;roll_number:string;temporary_password:string}[]=[];
+  for(const item of valid){
+   let userId:string|undefined;
+   try{
+    const {data:invite,error:inviteError}=await caller.rpc("admin_generate_invite",{p_role:"student"});
+    if(inviteError||!invite)throw new Error(inviteError?.message??"Could not generate student invitation.");
+    const temp=password(),email="cp-"+crypto.randomUUID()+"@login.campuspulse.invalid";
+    const {data:created,error:createError}=await admin.auth.admin.createUser({email,password:temp,email_confirm:true,user_metadata:{full_name:item.full_name,invite_code:invite}});
+    if(createError||!created.user)throw new Error(createError?.message??"Could not create student account.");
+    userId=created.user.id;
+    const {data:student,error:studentError}=await admin.from("profiles").select("student_id").eq("id",userId).eq("college_id",profile.college_id).single();
+    if(studentError||!student?.student_id)throw new Error(studentError?.message??"Automatic Student ID assignment failed.");
+    const {error:rollError}=await admin.from("profiles").update({roll_number:item.roll_number}).eq("id",userId).eq("college_id",profile.college_id);
+    if(rollError)throw new Error(rollError.message);
+    const {error:detailsError}=await admin.from("student_private_details").upsert({student_id:userId,father_name:item.father_name||null,mother_name:item.mother_name||null,parents_mobile:item.parents_mobile||null,address:item.address||null,date_of_birth:item.date_of_birth||null,admission_date:item.admission_date||null},{onConflict:"student_id"});
+    if(detailsError)throw new Error(detailsError.message);
+    if(classId){const {error:enrollError}=await caller.rpc("admin_enroll_student",{p_class_id:classId,p_student_id:userId});if(enrollError)throw new Error(enrollError.message);}
+    await admin.from("audit_log").insert({actor_id:profile.id,action:"student_bulk_imported",entity_id:userId,details:{roll_number:item.roll_number,source:"excel_import"}});
+    imported.push({student_id:student.student_id,full_name:String(item.full_name),roll_number:String(item.roll_number),temporary_password:temp});
+   }catch(error){
+    if(userId)await admin.auth.admin.deleteUser(userId);
+    failed.push({row:Number(item.__row),full_name:String(item.full_name),reason:error instanceof Error?error.message:"Import failed."});
+   }
   }
-  return json({ total: rows.length, imported_count: imported.length, failed_count: failed.length, imported, failed });
+  return json({imported,failed,imported_count:imported.length,failed_count:failed.length});
+ }catch(error){return json({error:error instanceof Error?error.message:"Unexpected import error."},500);}
 });
