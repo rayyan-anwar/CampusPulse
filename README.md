@@ -13,6 +13,7 @@ A single-college attendance portal for one institution's students, teachers and 
 - Role-scoped attendance history for students, assigned teachers and administrators.
 - Monthly per-student attendance percentage reports.
 - CSV export compatible with Excel; browser Print / Save as PDF for attendance history and monthly reports.
+- Audited attendance corrections by assigned teachers and administrators; expired sessions are marked closed when history is refreshed.
 - Row-level security and audit events for administrative changes.
 
 ## Setup
@@ -22,6 +23,8 @@ A single-college attendance portal for one institution's students, teachers and 
    - `supabase/migrations/0001_campuspulse.sql`
    - `supabase/migrations/0002_registration_and_reports.sql`
    - `supabase/migrations/0003_attendance_history.sql`
+   - `supabase/migrations/0004_audited_attendance_corrections.sql`
+   - `supabase/migrations/0005_history_record_id.sql`
 3. Insert the college row:
    `INSERT INTO public.college_settings (college_name,academic_year) VALUES ('Your College Name','2026-2027');`
 4. Create the first Auth user from Supabase Dashboard → Authentication → Users (do not use the invitation form for bootstrap). The trigger creates its student profile. Promote that profile to admin in SQL:
