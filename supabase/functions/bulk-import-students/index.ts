@@ -43,10 +43,8 @@ Deno.serve(async req=>{
   for(const item of valid){
    let userId:string|undefined;
    try{
-    const {data:invite,error:inviteError}=await caller.rpc("admin_generate_invite",{p_role:"student"});
-    if(inviteError||!invite)throw new Error(inviteError?.message??"Could not generate student invitation.");
     const temp=password(),email="cp-"+crypto.randomUUID()+"@login.campuspulse.invalid";
-    const {data:created,error:createError}=await admin.auth.admin.createUser({email,password:temp,email_confirm:true,user_metadata:{full_name:item.full_name,invite_code:invite}});
+    const {data:created,error:createError}=await admin.auth.admin.createUser({email,password:temp,email_confirm:true,user_metadata:{full_name:item.full_name}});
     if(createError||!created.user)throw new Error(createError?.message??"Could not create student account.");
     userId=created.user.id;
     const {data:student,error:studentError}=await admin.from("profiles").select("student_id").eq("id",userId).eq("college_id",profile.college_id).single();
