@@ -132,7 +132,7 @@ export default function Home() {
     event.preventDefault();
     if (!supabase) return;
     setBusy(true); setNotice(null);
-    if (/^CP\\d{10}$/i.test(email.trim())) {
+    if (/^CP\d{10}$/i.test(email.trim())) {
       const { data, error } = await supabase.functions.invoke("student-id-login", { body: { student_id: email.trim(), password } });
       if (!error && data?.session) {
         const { error: sessionError } = await supabase.auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
