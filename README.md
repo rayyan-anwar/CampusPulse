@@ -30,13 +30,22 @@ A single-college attendance portal for one institution's students, teachers and 
    - `supabase/migrations/0005_history_record_id.sql`
    - `supabase/migrations/0006_college_identity_holidays_monthly_register.sql`
    - `supabase/migrations/0007_india_timezone_monthly_summary.sql`
-3. Insert the college row:
-   `INSERT INTO public.college_settings (college_name,academic_year) VALUES ('Your College Name','2026-2027');`
+   - `supabase/migrations/0008_restrict_auth_trigger_function.sql`
+   - `supabase/migrations/0009_student_identity_profiles_courses.sql`
+   - `supabase/migrations/0010_protect_student_private_details.sql`
+   - `supabase/migrations/0011_student_approvals_timetable_teacher_hours.sql`
+   - `supabase/migrations/0012_student_photo_approval.sql`
+   - `supabase/migrations/0013_private_student_details_access.sql`
+   - `supabase/migrations/0014_sanitized_teacher_profile_queue.sql`
+   - `supabase/migrations/0015_student_auth_lookup_permissions.sql`
+3. A placeholder college setup row is created for the first administrator. In a fresh project, insert one row before creating the first Auth user:
+   `INSERT INTO public.college_settings (college_name,academic_year) VALUES ('College Setup Pending','2026-2027');`
+   The administrator replaces this placeholder from the College Identity panel after first login.
 4. Create the first Auth user from Supabase Dashboard → Authentication → Users (do not use the invitation form for bootstrap). The trigger creates its student profile. Promote that profile to admin in SQL:
    `UPDATE public.profiles SET role='admin' WHERE id='AUTH_USER_UUID';`
 5. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Never expose the service-role key in browser code.
 6. Run `npm install`, `npm run typecheck`, `npm run lint`, `npm run build`, then `npm run dev`.
-7. Sign in as admin. Generate a one-time invitation for each student or teacher and share it privately. Registration consumes the invitation. Add classes, assign teachers and enroll students.
+7. Sign in as admin. Create courses, classes, assign teachers and enroll students. Use Admin → Student Bulk Import to upload a CSV/XLSX file (up to 200 rows per batch); download the one-time credentials CSV securely and share each student's Student ID and temporary password privately. The import creates accounts directly and does not create unused invitations. For individual self-registration, generate a one-time invitation and share it privately.
 8. Deploy the repository to Vercel only after CI passes and the Supabase environment variables are configured.
 
 ## Attendance flow
@@ -50,7 +59,7 @@ Students see their own attendance history. Teachers see history and monthly summ
 ## Important operational notes
 
 - Supabase must be configured and all migrations applied before the portal works.
-- The first administrator must be promoted manually once in SQL. After that, registration requires a one-time admin-generated invitation. Configure the permanent college name, academic year and logo from the Admin → College Identity panel. The logo is stored in the `college-assets` public bucket (maximum 2 MB).
+- The first administrator must be promoted manually once in SQL. The initial account is created from Supabase Dashboard → Authentication → Users, then promoted by setting its profile role to `admin`. Never commit credentials or expose the service-role key. Configure the permanent college name, academic year and logo from the Admin → College Identity panel. The logo is stored in the `college-assets` public bucket (maximum 2 MB).
 - The first account bootstrap is intentionally a one-time setup step; secure the Supabase project and admin account before opening registration.
 - Use dummy accounts and test the 10-second check-in, invitation consumption, role boundaries and reports before entering live student data.
 - This foundation is not a formal security certification. Review Supabase policies and operational controls with the institution before production use.
