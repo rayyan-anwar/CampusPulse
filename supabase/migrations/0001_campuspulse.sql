@@ -12,7 +12,7 @@ create index attendance_sessions_class_started_idx on public.attendance_sessions
 create index attendance_records_student_idx on public.attendance_records(student_id);
 create index classes_teacher_idx on public.classes(teacher_id);
 create or replace function public.can_read_profile(target_user uuid)
-returns boolean language sql stable security definer set search_path=public as $
+returns boolean language sql stable security definer set search_path=public as $function$
  select exists(
    select 1 from public.profiles me
    where me.id=auth.uid() and (
@@ -23,7 +23,7 @@ returns boolean language sql stable security definer set search_path=public as $
      )
    )
  );
-$;
+$function$;
 revoke all on function public.can_read_profile(uuid) from public;
 grant execute on function public.can_read_profile(uuid) to authenticated;
 
@@ -82,3 +82,31 @@ revoke all on function public.check_in_to_session(uuid,text) from public;
 grant execute on function public.start_attendance_session(uuid) to authenticated;
 grant execute on function public.check_in_to_session(uuid,text) to authenticated;
 -- Bootstrap: insert one college_settings row, create the first Auth user, then promote its profile to admin using SQL editor.
+
+-- Admin-only class and enrolment management.
+create or replace function public.admin_create_class(p_name text,p_section text,p_subject text,p_teacher_id uuid)
+returns uuid language plpgsql security definer set search_path=public as $function$
+declare v_admin public.profiles%rowtype; v_class uuid;
+begin
+ select * into v_admin from public.profiles where id=auth.uid();
+ if v_admin.id is null or v_admin.role<>'admin' then raise exception 'Administrator access required'; end if;
+ if not exists(select 1 from public.profiles t where t.id=p_teacher_id and t.college_id=v_admin.college_id and t.role in ('teacher','admin')) then raise exception 'Select a teacher account from this college'; end if;
+ insert into public.classes(college_id,name,section,subject,teacher_id) values(v_admin.college_id,trim(p_name),nullif(trim(p_section),''),trim(p_subject),p_teacher_id) returning id into v_class;
+ insert into public.audit_log(actor_id,action,entity_id,details) values(auth.uid(),'class_created',v_class,jsonb_build_object('name',p_name,'subject',p_subject));
+ return v_class;
+end; $function$;
+create or replace function public.admin_enroll_student(p_class_id uuid,p_student_id uuid)
+returns void language plpgsql security definer set search_path=public as $function$
+declare v_admin public.profiles%rowtype;
+begin
+ select * into v_admin from public.profiles where id=auth.uid();
+ if v_admin.id is null or v_admin.role<>'admin' then raise exception 'Administrator access required'; end if;
+ if not exists(select 1 from public.classes c where c.id=p_class_id and c.college_id=v_admin.college_id) then raise exception 'Class not found in this college'; end if;
+ if not exists(select 1 from public.profiles s where s.id=p_student_id and s.college_id=v_admin.college_id and s.role='student') then raise exception 'Student account not found in this college'; end if;
+ insert into public.enrollments(class_id,student_id) values(p_class_id,p_student_id) on conflict do nothing;
+ insert into public.audit_log(actor_id,action,entity_id,details) values(auth.uid(),'student_enrolled',p_class_id,jsonb_build_object('student_id',p_student_id));
+end; $function$;
+revoke all on function public.admin_create_class(text,text,text,uuid) from public;
+revoke all on function public.admin_enroll_student(uuid,uuid) from public;
+grant execute on function public.admin_create_class(text,text,text,uuid) to authenticated;
+grant execute on function public.admin_enroll_student(uuid,uuid) to authenticated;
