@@ -318,7 +318,8 @@ export default function Home() {
 
   async function signOut() { await supabase?.auth.signOut(); setProfile(null); setSessionId(""); setSessionCode(""); setSessionDeadline(""); }
 
-  const college = collegeSettings?.college_name || process.env.NEXT_PUBLIC_COLLEGE_NAME || "CampusPulse College";\n  const collegeLogo = collegeSettings?.logo_url || "/campuspulse-mark.svg";
+  const college = collegeSettings?.college_name || process.env.NEXT_PUBLIC_COLLEGE_NAME || "CampusPulse College";
+  const collegeLogo = collegeSettings?.logo_url || "/campuspulse-mark.svg";
 
   if (!supabase) return <main className="setup"><div className="setup-card"><div className="brand-mark"><Activity /></div><p className="eyebrow">CAMPUSPULSE SETUP</p><h1>Connect your college portal</h1><p className="muted">Add your Supabase project URL and anon key, then run all SQL migrations in order.</p><div className="steps"><p>01 · Create a Supabase project</p><p>02 · Run migrations 0001 through 0005</p><p>03 · Add values to .env.local</p><p>04 · Run migration 0006 for college identity, logo and holidays</p><p>05 · Create the first Auth user in Supabase dashboard, then promote it to admin in SQL</p></div><a className="primary-link" href="https://supabase.com/dashboard" target="_blank" rel="noreferrer">Open Supabase dashboard</a></div></main>;
 
