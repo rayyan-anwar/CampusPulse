@@ -11,7 +11,7 @@ A single-college attendance portal for one institution's students, teachers and 
 - PostgreSQL-enforced attendance sessions with a 10-second server deadline and one-time hashed access code.
 - Duplicate, expired, invalid-code and non-enrolled check-in rejection.
 - Role-scoped attendance history for students, assigned teachers and administrators.
-- Monthly per-student attendance percentage reports and a daily printable attendance register.
+- Monthly per-student attendance percentage reports and a daily printable attendance register that loads automatically for teachers and administrators.
 - Permanent college name, academic year and uploaded logo stored in Supabase; only admins can update them.
 - College-wide holidays set by admins and class-specific holidays set by admins or assigned teachers; all changes are audited.
 - Monthly register includes present, absent, late, excused, holiday and no-class days; CSV export and browser Print / Save as PDF.
@@ -28,7 +28,7 @@ A single-college attendance portal for one institution's students, teachers and 
    - `supabase/migrations/0003_attendance_history.sql`
    - `supabase/migrations/0004_audited_attendance_corrections.sql`
    - `supabase/migrations/0005_history_record_id.sql`
-   - `supabase/migrations/0006_college_identity_holidays_monthly_register.sql`
+   - `supabase/migrations/0006_college_identity_holidays_monthly_register.sql`\n   - `supabase/migrations/0007_india_timezone_monthly_summary.sql`
 3. Insert the college row:
    `INSERT INTO public.college_settings (college_name,academic_year) VALUES ('Your College Name','2026-2027');`
 4. Create the first Auth user from Supabase Dashboard → Authentication → Users (do not use the invitation form for bootstrap). The trigger creates its student profile. Promote that profile to admin in SQL:
