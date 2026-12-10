@@ -76,7 +76,7 @@ begin
   select * into v_me from public.profiles where id=auth.uid();
   if v_me.id is null or v_me.role not in ('admin','teacher') then raise exception 'Teacher or administrator access required'; end if;
   v_start:=date_trunc('month',p_month)::date;
-  v_end:=(date_trunc('month',p_month)+interval '1 month - 1 day')::date;
+  v_end:=least((date_trunc('month',p_month)+interval '1 month - 1 day')::date,(now() at time zone 'Asia/Kolkata')::date);
   return query
   select d.day::date,c.id,c.name,c.section,p.id,p.full_name,p.roll_number,
     case
