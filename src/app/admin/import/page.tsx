@@ -4,7 +4,15 @@ import { useEffect, useState } from "react";
 import ExcelJS from "exceljs";
 import { getSupabase } from "@/lib/supabase";
 
-type CampusClass = { id: string; name: string; section: string | null; subject: string };
+function parseCsv(text:string):Record<string,string>[] {
+ const rows:string[][]=[];let row:string[]=[],field="",quoted=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){field+='"';i++;}else if(ch==='"')quoted=false;else field+=ch;}else if(ch==='"')quoted=true;else if(ch===","){row.push(field);field="";}else if(ch==="\n"){row.push(field);rows.push(row);row=[];field="";}else if(ch!=="\r")field+=ch;}
+ row.push(field);if(row.some(x=>x.trim()))rows.push(row);
+ if(!rows.length)return [];
+ const headers=rows[0].map(x=>x.trim().toLowerCase().replace(/[\s-]+/g,"_"));
+ return rows.slice(1).filter(r=>r.some(x=>x.trim())).map(r=>Object.fromEntries(headers.map((h,i)=>[h,(r[i]??"").trim()])));
+}
+\ntype CampusClass = { id: string; name: string; section: string | null; subject: string };
 type Imported = { student_id: string; full_name: string; roll_number: string; temporary_password: string };
 type Result = { imported?: Imported[]; failed?: { row: number; full_name?: string; reason: string }[]; imported_count?: number; failed_count?: number };
 const headers = ["full_name","roll_number","father_name","mother_name","parents_mobile","address","date_of_birth","admission_date"];
@@ -28,28 +36,26 @@ export default function StudentImportPage() {
  })(); },[supabase]);
  async function readFile(file:File) {
   setMessage(""); setResult(null);
+  if(file.size>5*1024*1024){setMessage("File is too large. Maximum size is 5 MB.");return;}
   try {
-   const workbook=new ExcelJS.Workbook();
-   await workbook.xlsx.load(await file.arrayBuffer());
-   const sheet=workbook.worksheets[0];
-   if(!sheet){setMessage("No worksheet found in this workbook.");return;}
-   const headerRow=sheet.getRow(1);
-   const columnHeaders:string[]=[];
-   headerRow.eachCell((cell,col)=>{columnHeaders[col-1]=String(cell.text||cell.value||"").trim().toLowerCase().replace(/[\\s-]+/g,"_");});
-   const normalized:Record<string,string>[]=[];
-   sheet.eachRow((row,rowNumber)=>{
-    if(rowNumber===1)return;
-    const item:Record<string,string>={};
-    columnHeaders.forEach((header,index)=>{
-     if(!header)return;
-     const cell=row.getCell(index+1);
-     const value=cell.value instanceof Date?cell.value.toISOString().slice(0,10):cell.text;
-     item[header]=String(value??"").trim();
+   let normalized:Record<string,string>[]=[];
+   if(file.name.toLowerCase().endsWith(".csv")) normalized=parseCsv(await file.text());
+   else {
+    const workbook=new ExcelJS.Workbook();
+    await workbook.xlsx.load(await file.arrayBuffer());
+    const sheet=workbook.worksheets[0];
+    if(!sheet){setMessage("No worksheet found in this workbook.");return;}
+    const columnHeaders:string[]=[];
+    sheet.getRow(1).eachCell((cell,col)=>{columnHeaders[col-1]=String(cell.text||cell.value||"").trim().toLowerCase().replace(/[\\s-]+/g,"_");});
+    sheet.eachRow((row,rowNumber)=>{
+     if(rowNumber===1)return;
+     const item:Record<string,string>={};
+     columnHeaders.forEach((header,index)=>{if(!header)return;const cell=row.getCell(index+1);const value=cell.value instanceof Date?cell.value.toISOString().slice(0,10):cell.text;item[header]=String(value??"").trim();});
+     if(Object.values(item).some(value=>value!==""))normalized.push(item);
     });
-    if(Object.values(item).some(value=>value!==""))normalized.push(item);
-   });
+   }
    setRows(normalized);
-   if(!normalized.length)setMessage("No student rows found in the first worksheet.");
+   if(!normalized.length)setMessage("No student rows found. Check the first row contains column headers.");
    else setMessage(`${normalized.length} student rows loaded. Review the count and select a class before importing.`);
   } catch { setMessage("Could not read this file. Upload a valid .xlsx or .csv workbook."); }
  }
