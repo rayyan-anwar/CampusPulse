@@ -141,3 +141,7 @@ create policy "admins update college logo" on storage.objects
         and (storage.foldername(name))[1]=p.college_id::text
     )
   );
+
+-- The single-college name and logo are public portal branding, not private member data.
+create policy "public read college identity" on public.college_settings
+  for select to anon, authenticated using (true);
