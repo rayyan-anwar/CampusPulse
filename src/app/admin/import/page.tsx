@@ -71,7 +71,7 @@ export default function StudentImportPage() {
  async function importStudents() {
   if(!supabase||!rows.length) return;
   const seen=new Set<string>(); const duplicates:string[]=[];
-  for(const row of rows){const roll=(row.roll_number??row.roll_no??"").toLowerCase(); if(roll&&seen.has(roll)) duplicates.push(roll); if(roll)seen.add(roll);}
+  for(const row of rows){const roll=(row.roll_number??row.roll_no??"").trim().toLowerCase(); if(roll&&seen.has(roll)) duplicates.push(roll); if(roll)seen.add(roll);}
   if(duplicates.length){setMessage("Duplicate roll numbers found in this file: "+[...new Set(duplicates)].join(", "));return;}
   if(rows.some(row=>String(row.full_name??row.name??"").trim().length<2)){setMessage("Every row must contain full_name.");return;}
   setBusy(true);setMessage("Importing students and creating accounts…");setResult(null);
