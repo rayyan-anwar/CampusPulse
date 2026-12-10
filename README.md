@@ -1,43 +1,28 @@
 # CampusPulse
 
-A single-college student attendance system for the college's own students and staff. This repository is intentionally scoped to one institution; it is not a multi-college SaaS product.
+A single-college attendance portal for one institution's students, teachers and administration. It is not a multi-college SaaS product.
 
-## Product scope
+## Included
+- Next.js 15 + TypeScript responsive portal and Supabase email/password authentication.
+- Student and teacher/admin portal views.
+- PostgreSQL schema for college, profiles, classes, enrollments, sessions, attendance and audit events.
+- Database-authoritative 10-second deadline, one-time bcrypt-hashed session code, duplicate/expired/non-enrolled check-in rejection.
+- Row-level security for college membership and scoped reads.
 
-- One college profile: name, logo, academic year and configurable appearance.
-- College administrator and teacher accounts.
-- Separate teacher and student portals with role-based access.
-- Teacher-managed classes, subjects, student roster and enrolments.
-- A teacher starts an attendance session and receives a session-specific student access code/password.
-- Students sign in and submit attendance within a configurable 10-second window.
-- The server/database is authoritative for the deadline. Client timers are display-only.
-- Students who do not check in before the deadline remain absent.
-- Duplicate, expired and unauthorized check-ins are rejected.
-- Attendance register, audit trail and college-branded CSV/Excel/PDF exports.
-- Optional WhatsApp notifications through an approved WhatsApp Business integration. Ordinary WhatsApp group automation is not assumed.
+## Local setup
+1. Use Node.js 20.9 or newer and create a Supabase project.
+2. Run supabase/migrations/0001_campuspulse.sql in the Supabase SQL editor.
+3. Insert the single college row: INSERT INTO public.college_settings (college_name,academic_year) VALUES ('Your College Name','2026-2027');
+4. Create the first Auth user. Promote it with UPDATE public.profiles SET role='admin' WHERE id='AUTH_USER_UUID';
+5. Create teacher/student accounts in the app. New accounts default to student. Promote teachers with UPDATE public.profiles SET role='teacher' WHERE id='TEACHER_AUTH_USER_UUID';
+6. Provision classes and enrollments in SQL for this first foundation release.
+7. Copy .env.example to .env.local and fill in Supabase URL and anon/publishable key. Never use the service-role key in browser code.
+8. Run npm install, npm run dev, and open http://localhost:3000.
 
-## Recommended architecture
+## Attendance flow
+Teacher/admin starts a session for an assigned class. The database creates a 10-second deadline and pre-creates each enrolled student's record as absent. Teacher shares the session ID and one-time code. A signed-in enrolled student checks in; PostgreSQL verifies identity, enrollment, code and server time. Students who miss the deadline remain absent.
 
-- Next.js + TypeScript application.
-- Supabase Auth for accounts and PostgreSQL for attendance data.
-- Row-level security and server-side authorization.
-- Vercel deployment, with secrets stored as environment variables.
-- GitHub as the source repository.
+## Not yet implemented
+Roster/class management screens, password reset, teacher invitations, export to CSV/Excel/PDF, notification integration, audited correction UI, scheduled session closure display, and full automated integration tests. The class ID must currently be provisioned in the database. This foundation is not production-certified and must be tested with dummy accounts before live student records are used.
 
-## Important attendance rules
-
-1. Only an authorized teacher can start a session for an assigned class.
-2. The session deadline is created by the server/database, not by the student's browser.
-3. A check-in is accepted only if the authenticated student is enrolled in the class, the session is active, the session code is valid, and the server time is before the deadline.
-4. At expiry, unsubmitted enrolled students remain absent.
-5. Teachers can correct records only through an audited correction flow.
-
-## Current repository status
-
-This initial commit records the agreed single-college scope and implementation rules. It is a specification, not a claim that the complete application, WhatsApp integration, exports or deployment are already implemented.
-
-## Setup status
-
-Application source, database migrations, environment configuration, automated tests and deployment workflow still need to be added and verified before this can be used for real attendance.
-
-Never commit Supabase service-role keys, database passwords, student personal data or other secrets to GitHub.
+Do not commit student data, credentials, Supabase service-role keys or database passwords.
