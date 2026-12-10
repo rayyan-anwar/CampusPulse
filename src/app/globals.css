@@ -12,3 +12,21 @@
  .register>div{font-size:10px;padding:7px}
  .dashboard{min-height:0}
 }
+
+.brand-mark{overflow:hidden;flex:0 0 40px}.brand-mark img{width:100%;height:100%;object-fit:contain;display:block}
+.identity-preview{display:flex;align-items:center;gap:14px;padding:14px;background:#f5f7fc;border-radius:12px;margin-top:16px}
+.identity-preview img{width:64px;height:64px;object-fit:contain;border-radius:12px;background:#fff;padding:5px}
+.identity-preview div{display:grid;gap:5px}.identity-preview strong{font:800 16px Manrope}.identity-preview small{font-size:11px;color:var(--muted)}
+.table-wrap{overflow-x:auto;margin-top:16px;border:1px solid var(--line);border-radius:10px}
+.register-table{width:100%;border-collapse:collapse;font-size:11px;white-space:nowrap}
+.register-table th{background:#f3f6fc;text-align:left;color:#52627c;font-size:10px;letter-spacing:.4px}
+.register-table th,.register-table td{padding:10px 12px;border-bottom:1px solid var(--line)}
+.register-table tr:last-child td{border-bottom:0}
+.status{display:inline-block;border-radius:20px;padding:4px 8px;font-size:10px;font-weight:700;text-transform:capitalize;background:#edf1f7;color:#58677d}
+.status-present{background:#e6f7ef;color:#08764f}.status-absent{background:#fff0ee;color:#b13c30}.status-late{background:#fff5df;color:#936000}.status-holiday{background:#edf2ff;color:#315fe8}.status-excused{background:#f2eefe;color:#6b42a3}
+@media print{
+ .identity-preview{background:#fff}
+ .table-wrap{overflow:visible;border:0}
+ .register-table{font-size:8px;white-space:normal}
+ .register-table th,.register-table td{padding:5px;border:1px solid #ddd}
+}
