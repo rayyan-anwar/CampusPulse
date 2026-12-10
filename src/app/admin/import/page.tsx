@@ -34,7 +34,7 @@ export default function StudentImportPage() {
    const data=XLSX.utils.sheet_to_json<Record<string,unknown>>(sheet,{defval:"",raw:false});
    const normalized=data.map(row=>{
     const out:Record<string,string>={};
-    for(const [key,value] of Object.entries(row)) out[key.trim().toLowerCase().replace(/[\\s-]+/g,"_")]=String(value??"").trim();
+    for(const [key,value] of Object.entries(row)) out[key.trim().toLowerCase().replace(/[\s-]+/g,"_")]=String(value??"").trim();
     return out;
    });
    setRows(normalized);
