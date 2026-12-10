@@ -12,7 +12,7 @@ function parseCsv(text:string):Record<string,string>[] {
  const headers=rows[0].map(x=>x.trim().toLowerCase().replace(/[\s-]+/g,"_"));
  return rows.slice(1).filter(r=>r.some(x=>x.trim())).map(r=>Object.fromEntries(headers.map((h,i)=>[h,(r[i]??"").trim()])));
 }
-\ntype CampusClass = { id: string; name: string; section: string | null; subject: string };
+type CampusClass = { id: string; name: string; section: string | null; subject: string };
 type Imported = { student_id: string; full_name: string; roll_number: string; temporary_password: string };
 type Result = { imported?: Imported[]; failed?: { row: number; full_name?: string; reason: string }[]; imported_count?: number; failed_count?: number };
 const headers = ["full_name","roll_number","father_name","mother_name","parents_mobile","address","date_of_birth","admission_date"];
