@@ -1,29 +1,230 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import { Activity, BookOpen, CalendarDays, CheckCircle2, Clock3, GraduationCap, LogOut, ShieldCheck, Users } from "lucide-react";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Activity, BookOpen, CalendarDays, CheckCircle2, Clock3, GraduationCap, KeyRound, LogOut, ShieldCheck, Users } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase";
-type Profile = { full_name: string; role: "admin" | "teacher" | "student"; college_id: string };
-type Notice = { kind: "success" | "error"; text: string } | null;
+
+type Role = "admin" | "teacher" | "student";
+type Profile = { full_name: string; role: Role; college_id: string };
+type Person = { id: string; full_name: string; role: Role; roll_number: string | null };
 type CampusClass = { id: string; name: string; section: string | null; subject: string; teacher_id: string };
-type CampusPerson = { id: string; full_name: string; role: "admin" | "teacher" | "student"; roll_number: string | null };
+type Notice = { kind: "success" | "error"; text: string } | null;
+type HistoryRow = { session_id: string; session_date: string; class_id: string; class_name: string; section: string | null; student_id: string; student_name: string; roll_number: string | null; status: string; checked_in_at: string | null };
+type ReportRow = { class_id: string; class_name: string; section: string | null; student_id: string; student_name: string; roll_number: string | null; total_sessions: number; present_count: number; attendance_percent: number };
+
 export default function Home() {
- const supabase=useMemo(()=>getSupabase(),[]),[user,setUser]=useState<User|null>(null),[profile,setProfile]=useState<Profile|null>(null),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[fullName,setFullName]=useState(""),[notice,setNotice]=useState<Notice>(null),[busy,setBusy]=useState(false),[sessionId,setSessionId]=useState(""),[accessCode,setAccessCode]=useState(""),[classId,setClassId]=useState(""),[sessionCode,setSessionCode]=useState(""),[attendanceRows,setAttendanceRows]=useState<Array<{student_name:string;status:string}>>([]),[classes,setClasses]=useState<CampusClass[]>([]),[people,setPeople]=useState<CampusPerson[]>([]),[newClassName,setNewClassName]=useState(""),[newSection,setNewSection]=useState(""),[newSubject,setNewSubject]=useState(""),[teacherId,setTeacherId]=useState(""),[enrollStudentId,setEnrollStudentId]=useState("");
- useEffect(()=>{if(!supabase)return;let active=true;supabase.auth.getSession().then(({data})=>{if(active)setUser(data.session?.user??null)});const {data:listener}=supabase.auth.onAuthStateChange((_e,s)=>setUser(s?.user??null));return()=>{active=false;listener.subscription.unsubscribe()}},[supabase]);
- useEffect(()=>{if(!supabase||!user){setProfile(null);return}supabase.from("profiles").select("full_name,role,college_id").eq("id",user.id).single().then(({data,error})=>{if(error)setNotice({kind:"error",text:error.message});else setProfile(data as Profile)})},[supabase,user]);
- async function loadCampusData(){if(!supabase||!profile)return;const [{data:cd,error:ce},{data:pd,error:pe}]=await Promise.all([supabase.from("classes").select("id,name,section,subject,teacher_id").order("name"),supabase.from("profiles").select("id,full_name,role,roll_number").order("full_name")]);if(ce)setNotice({kind:"error",text:ce.message});else setClasses((cd??[]) as CampusClass[]);if(pe)setNotice({kind:"error",text:pe.message});else setPeople((pd??[]) as CampusPerson[])}
- useEffect(()=>{if(profile)loadCampusData()},[profile]);
- async function createClass(e:React.FormEvent){e.preventDefault();if(!supabase)return;setBusy(true);const {error}=await supabase.rpc("admin_create_class",{p_name:newClassName,p_section:newSection,p_subject:newSubject,p_teacher_id:teacherId});setBusy(false);if(error)setNotice({kind:"error",text:error.message});else{setNotice({kind:"success",text:"Class created successfully."});setNewClassName("");setNewSection("");setNewSubject("");await loadCampusData()}}
- async function enrollStudent(e:React.FormEvent){e.preventDefault();if(!supabase)return;setBusy(true);const {error}=await supabase.rpc("admin_enroll_student",{p_class_id:classId,p_student_id:enrollStudentId});setBusy(false);if(error)setNotice({kind:"error",text:error.message});else{setNotice({kind:"success",text:"Student enrolled in the selected class."});setEnrollStudentId("")}}
- function exportRegister(){const csv=["Student,Status",...attendanceRows.map(r=>'"'+r.student_name.replaceAll('"','""')+'",'+r.status)].join("\n");const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="campuspulse-attendance.csv";link.click();URL.revokeObjectURL(url)}
- async function signIn(e:React.FormEvent){e.preventDefault();if(!supabase)return;setBusy(true);setNotice(null);const {error}=await supabase.auth.signInWithPassword({email,password});setBusy(false);setNotice(error?{kind:"error",text:error.message}:{kind:"success",text:"Signed in. Loading your portal…"})}
- async function signUp(e:React.FormEvent){e.preventDefault();if(!supabase)return;setBusy(true);setNotice(null);const {error}=await supabase.auth.signUp({email,password,options:{data:{full_name:fullName}}});setBusy(false);setNotice(error?{kind:"error",text:error.message}:{kind:"success",text:"Account created. Ask your college administrator to assign your role and class access."})}
- async function startSession(e:React.FormEvent){e.preventDefault();if(!supabase)return;setBusy(true);setNotice(null);const {data,error}=await supabase.rpc("start_attendance_session",{p_class_id:classId});setBusy(false);if(error)setNotice({kind:"error",text:error.message});else{setSessionId(data.session_id);setSessionCode(data.access_code);setNotice({kind:"success",text:"Attendance window started. Share the one-time code with this class."})}}
- async function checkIn(e:React.FormEvent){e.preventDefault();if(!supabase)return;setBusy(true);setNotice(null);const {error}=await supabase.rpc("check_in_to_session",{p_session_id:sessionId,p_access_code:accessCode});setBusy(false);setNotice(error?{kind:"error",text:error.message}:{kind:"success",text:"Your check-in has been recorded."})}
- async function loadRegister(){if(!supabase||!sessionId)return;const {data,error}=await supabase.from("attendance_records").select("status,profiles!attendance_records_student_id_fkey(full_name)").eq("session_id",sessionId);if(error){setNotice({kind:"error",text:error.message});return}setAttendanceRows((data??[]).map((r:any)=>({student_name:r.profiles?.full_name??"Student",status:r.status})))}
- async function signOut(){await supabase?.auth.signOut();setProfile(null);setSessionId("")}
- const college=process.env.NEXT_PUBLIC_COLLEGE_NAME||"CampusPulse College";
- if(!supabase)return <main className="setup"><div className="setup-card"><div className="brand-mark"><Activity/></div><p className="eyebrow">CAMPUSPULSE SETUP</p><h1>Connect your college portal</h1><p className="muted">Add your Supabase project URL and anon key to the local environment, then run the migration in supabase/migrations.</p><div className="steps"><p>01 · Create a Supabase project</p><p>02 · Run the SQL migration</p><p>03 · Copy values into .env.local</p></div><a className="primary-link" href="https://supabase.com/dashboard" target="_blank" rel="noreferrer">Open Supabase dashboard</a></div></main>;
- if(!user)return <main className="auth-shell"><section className="auth-aside"><div className="brand"><span className="brand-mark"><Activity/></span><span>CampusPulse</span></div><div><p className="eyebrow">ONE COLLEGE. ONE CONNECTED CAMPUS.</p><h1>Attendance, without the paperwork.</h1><p className="muted light">A focused attendance workspace for students, teachers and college administration.</p></div><div className="aside-foot"><ShieldCheck size={17}/> College-managed access · Secure attendance records</div></section><section className="auth-panel"><div className="auth-card"><p className="eyebrow">WELCOME TO {college.toUpperCase()}</p><h2>Sign in to your portal</h2><p className="muted">Use the email and password provided for your college account.</p><form onSubmit={signIn} className="form"><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@college.edu"/></label><label>Password<input type="password" required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Your password"/></label><button className="primary" disabled={busy}>{busy?"Please wait…":"Sign in"}</button></form><div className="or"><span>NEW TO CAMPUSPULSE?</span></div><form onSubmit={signUp} className="form"><label>Full name<input required value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="Your full name"/></label><label>College email<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@college.edu"/></label><label>Create password<input type="password" required minLength={8} value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/></label><button className="secondary" disabled={busy}>Create account</button></form>{notice&&<p className={notice.kind}>{notice.text}</p>}<p className="tiny">New accounts are unprivileged until the college administrator assigns a role.</p></div></section></main>;
- return <main className="dashboard"><header className="topbar"><div className="brand"><span className="brand-mark"><Activity/></span><span>CampusPulse</span></div><div className="top-actions"><span className="role-pill">{profile?.role??"Loading role"}</span><span className="user-email">{user.email}</span><button className="icon-button" onClick={signOut} aria-label="Sign out"><LogOut size={18}/></button></div></header><div className="dash-wrap"><div className="welcome"><div><p className="eyebrow">{college.toUpperCase()}</p><h1>Good day, {profile?.full_name||user.user_metadata.full_name||"Campus member"}.</h1><p className="muted">Your attendance workspace is ready.</p></div><div className="date-chip"><CalendarDays size={17}/> College attendance portal</div></div>{notice&&<p className={notice.kind}>{notice.text}</p>}{!profile?<div className="panel">Loading your college profile. If this remains empty, ask the administrator to check your account setup.</div>:<><div className="stat-grid"><article className="stat-card"><Users/><span>Account role</span><strong>{profile.role}</strong></article><article className="stat-card"><BookOpen/><span>Institution</span><strong>Single college</strong></article><article className="stat-card"><Clock3/><span>Check-in rule</span><strong>10 seconds</strong></article></div>{profile.role==="admin"&&<><div className="panel"><div className="panel-heading"><div><p className="eyebrow">ADMINISTRATION</p><h2>Create a class</h2><p className="muted">Add classes and assign a teacher from this college.</p></div><BookOpen/></div><form className="form" onSubmit={createClass}><label>Class name<input required value={newClassName} onChange={e=>setNewClassName(e.target.value)} placeholder="B.Tech Computer Science"/></label><label>Section<input value={newSection} onChange={e=>setNewSection(e.target.value)} placeholder="A"/></label><label>Subject<input required value={newSubject} onChange={e=>setNewSubject(e.target.value)} placeholder="Artificial Intelligence"/></label><label>Assigned teacher<select required value={teacherId} onChange={e=>setTeacherId(e.target.value)}><option value="">Choose a teacher</option>{people.filter(x=>x.role==="teacher"||x.role==="admin").map(x=><option key={x.id} value={x.id}>{x.full_name} · {x.role}</option>)}</select></label><button className="primary" disabled={busy||!teacherId}>Create class</button></form></div><div className="panel"><div className="panel-heading"><div><p className="eyebrow">STUDENT ROSTER</p><h2>Enroll a student</h2><p className="muted">Create student accounts first, then enroll them here.</p></div><Users/></div><form className="form" onSubmit={enrollStudent}><label>Class<select required value={classId} onChange={e=>setClassId(e.target.value)}><option value="">Choose a class</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name}{c.section?" · "+c.section:""} · {c.subject}</option>)}</select></label><label>Student<select required value={enrollStudentId} onChange={e=>setEnrollStudentId(e.target.value)}><option value="">Choose a student</option>{people.filter(x=>x.role==="student").map(x=><option key={x.id} value={x.id}>{x.full_name}{x.roll_number?" · "+x.roll_number:""} · {x.id.slice(0,8)}</option>)}</select></label><button className="primary" disabled={busy||!classId||!enrollStudentId}>Enroll student</button></form></div><div className="panel"><div className="panel-heading"><div><p className="eyebrow">COLLEGE DIRECTORY</p><h2>Classes and people</h2></div><Users/></div><div className="register">{classes.map(c=><div key={c.id}><span>{c.name}{c.section?" · "+c.section:""} · {c.subject}</span><b>{people.find(x=>x.id===c.teacher_id)?.full_name||"Assigned teacher"}</b></div>)}</div><p className="tiny">{people.length} accounts · {classes.length} classes</p></div></>}{profile.role==="teacher"||profile.role==="admin"?<div className="panel"><div className="panel-heading"><div><p className="eyebrow">TEACHER WORKSPACE</p><h2>Start an attendance session</h2></div><GraduationCap/></div><form className="inline-form" onSubmit={startSession}><label>Assigned class<select required value={classId} onChange={e=>setClassId(e.target.value)}><option value="">Choose your class</option>{classes.filter(c=>profile.role==="admin"||c.teacher_id===user.id).map(c=><option key={c.id} value={c.id}>{c.name}{c.section?" · "+c.section:""} · {c.subject}</option>)}</select></label><button className="primary" disabled={busy}>Start 10-second window</button></form>{sessionCode&&<div className="code-box"><span>Share this one-time code with students</span><strong>{sessionCode}</strong><small>Session ID: {sessionId}</small></div>}<button className="secondary compact" onClick={loadRegister}>Load attendance register</button>{attendanceRows.length>0&&<button className="secondary compact" onClick={exportRegister}>Export CSV</button>}{attendanceRows.length>0&&<div className="register">{attendanceRows.map((r,i)=><div key={i}><span>{r.student_name}</span><b>{r.status}</b></div>)}</div>}</div>:<div className="panel"><div className="panel-heading"><div><p className="eyebrow">STUDENT WORKSPACE</p><h2>Mark your attendance</h2><p className="muted">Enter the session ID and one-time code shared by your teacher before the 10-second window closes.</p></div><CheckCircle2/></div><form className="form" onSubmit={checkIn}><label>Session ID<input required value={sessionId} onChange={e=>setSessionId(e.target.value)} placeholder="Session UUID"/></label><label>One-time access code<input required value={accessCode} onChange={e=>setAccessCode(e.target.value)} placeholder="Code from your teacher"/></label><button className="primary" disabled={busy}>Check in now</button></form></div>}</>}</div></main>;
+  const supabase = useMemo(() => getSupabase(), []);
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
+  const [notice, setNotice] = useState<Notice>(null);
+  const [busy, setBusy] = useState(false);
+  const [sessionId, setSessionId] = useState("");
+  const [accessCode, setAccessCode] = useState("");
+  const [classId, setClassId] = useState("");
+  const [sessionCode, setSessionCode] = useState("");
+  const [attendanceRows, setAttendanceRows] = useState<HistoryRow[]>([]);
+  const [history, setHistory] = useState<HistoryRow[]>([]);
+  const [report, setReport] = useState<ReportRow[]>([]);
+  const [reportMonth, setReportMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [classes, setClasses] = useState<CampusClass[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [newClassName, setNewClassName] = useState("");
+  const [newSection, setNewSection] = useState("");
+  const [newSubject, setNewSubject] = useState("");
+  const [teacherId, setTeacherId] = useState("");
+  const [enrollStudentId, setEnrollStudentId] = useState("");
+  const [inviteRole, setInviteRole] = useState<"student" | "teacher">("student");
+  const [generatedInvite, setGeneratedInvite] = useState("");
+  const [memberId, setMemberId] = useState("");
+  const [memberName, setMemberName] = useState("");
+  const [memberRoll, setMemberRoll] = useState("");
+  const [memberRole, setMemberRole] = useState<"student" | "teacher">("student");
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    void supabase.auth.getSession().then(({ data }) => { if (active) setUser(data.session?.user ?? null); });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null));
+    return () => { active = false; listener.subscription.unsubscribe(); };
+  }, [supabase]);
+
+  useEffect(() => {
+    if (!supabase || !user) { setProfile(null); return; }
+    let active = true;
+    void supabase.from("profiles").select("full_name,role,college_id").eq("id", user.id).single()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) setNotice({ kind: "error", text: error.message });
+        else setProfile(data as Profile);
+      });
+    return () => { active = false; };
+  }, [supabase, user]);
+
+  const loadCampusData = useCallback(async () => {
+    if (!supabase || !profile) return;
+    const [{ data: classData, error: classError }, { data: peopleData, error: peopleError }] = await Promise.all([
+      supabase.from("classes").select("id,name,section,subject,teacher_id").order("name"),
+      supabase.from("profiles").select("id,full_name,role,roll_number").order("full_name")
+    ]);
+    if (classError) setNotice({ kind: "error", text: classError.message });
+    else setClasses((classData ?? []) as CampusClass[]);
+    if (peopleError) setNotice({ kind: "error", text: peopleError.message });
+    else setPeople((peopleData ?? []) as Person[]);
+  }, [supabase, profile]);
+
+  useEffect(() => { if (profile) void loadCampusData(); }, [profile, loadCampusData]);
+
+  const loadHistory = useCallback(async () => {
+    if (!supabase) return;
+    const { data, error } = await supabase.rpc("attendance_history", { p_from: null, p_to: null });
+    if (error) { setNotice({ kind: "error", text: error.message }); return; }
+    setHistory((data ?? []) as HistoryRow[]);
+  }, [supabase]);
+
+  useEffect(() => { if (profile) void loadHistory(); }, [profile, loadHistory]);
+
+  async function signIn(event: React.FormEvent) {
+    event.preventDefault();
+    if (!supabase) return;
+    setBusy(true); setNotice(null);
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    setBusy(false);
+    setNotice(error ? { kind: "error", text: error.message } : { kind: "success", text: "Signed in. Loading your portal…" });
+  }
+
+  async function signUp(event: React.FormEvent) {
+    event.preventDefault();
+    if (!supabase) return;
+    setBusy(true); setNotice(null);
+    const { error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName, invite_code: inviteCode } } });
+    setBusy(false);
+    setNotice(error ? { kind: "error", text: error.message } : { kind: "success", text: "Registration submitted. Check your email if confirmation is enabled." });
+  }
+
+  async function resetPassword() {
+    if (!supabase || !email) { setNotice({ kind: "error", text: "Enter your email address first." }); return; }
+    setBusy(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    setBusy(false);
+    setNotice(error ? { kind: "error", text: error.message } : { kind: "success", text: "Password reset instructions sent if the account exists." });
+  }
+
+  async function createClass(event: React.FormEvent) {
+    event.preventDefault(); if (!supabase) return;
+    setBusy(true);
+    const { error } = await supabase.rpc("admin_create_class", { p_name: newClassName, p_section: newSection, p_subject: newSubject, p_teacher_id: teacherId });
+    setBusy(false);
+    if (error) setNotice({ kind: "error", text: error.message });
+    else { setNotice({ kind: "success", text: "Class created." }); setNewClassName(""); setNewSection(""); setNewSubject(""); await loadCampusData(); }
+  }
+
+  async function enrollStudent(event: React.FormEvent) {
+    event.preventDefault(); if (!supabase) return;
+    setBusy(true);
+    const { error } = await supabase.rpc("admin_enroll_student", { p_class_id: classId, p_student_id: enrollStudentId });
+    setBusy(false);
+    setNotice(error ? { kind: "error", text: error.message } : { kind: "success", text: "Student enrolled." });
+    if (!error) { setEnrollStudentId(""); await loadCampusData(); }
+  }
+
+  async function generateInvite() {
+    if (!supabase) return;
+    setBusy(true);
+    const { data, error } = await supabase.rpc("admin_generate_invite", { p_role: inviteRole });
+    setBusy(false);
+    if (error) setNotice({ kind: "error", text: error.message });
+    else { setGeneratedInvite(data as string); setNotice({ kind: "success", text: "One-time registration invitation created." }); }
+  }
+
+  function chooseMember(id: string) {
+    setMemberId(id);
+    const person = people.find(item => item.id === id);
+    if (person) { setMemberName(person.full_name); setMemberRoll(person.roll_number ?? ""); setMemberRole(person.role === "teacher" ? "teacher" : "student"); }
+  }
+
+  async function updateMember(event: React.FormEvent) {
+    event.preventDefault(); if (!supabase) return;
+    setBusy(true);
+    const { error } = await supabase.rpc("admin_update_member", { p_user_id: memberId, p_full_name: memberName, p_roll_number: memberRoll, p_role: memberRole });
+    setBusy(false);
+    setNotice(error ? { kind: "error", text: error.message } : { kind: "success", text: "Member profile updated." });
+    if (!error) await loadCampusData();
+  }
+
+  async function startSession(event: React.FormEvent) {
+    event.preventDefault(); if (!supabase) return;
+    setBusy(true); setNotice(null);
+    const { data, error } = await supabase.rpc("start_attendance_session", { p_class_id: classId });
+    setBusy(false);
+    if (error) setNotice({ kind: "error", text: error.message });
+    else { setSessionId(data.session_id); setSessionCode(data.access_code); setNotice({ kind: "success", text: "Attendance window started. Share the code with this class immediately." }); }
+  }
+
+  async function checkIn(event: React.FormEvent) {
+    event.preventDefault(); if (!supabase) return;
+    setBusy(true); setNotice(null);
+    const { error } = await supabase.rpc("check_in_to_session", { p_session_id: sessionId, p_access_code: accessCode });
+    setBusy(false);
+    setNotice(error ? { kind: "error", text: error.message } : { kind: "success", text: "Your check-in has been recorded." });
+    if (!error) { setAccessCode(""); await loadHistory(); }
+  }
+
+  async function loadRegister() {
+    if (!sessionId) { setNotice({ kind: "error", text: "Start or enter a session ID first." }); return; }
+    await loadHistory();
+    setAttendanceRows(history.filter(row => row.session_id === sessionId));
+  }
+
+  async function loadMonthlyReport() {
+    if (!supabase) return;
+    const { data, error } = await supabase.rpc("monthly_attendance_report", { p_month: `${reportMonth}-01`, p_class_id: null });
+    if (error) setNotice({ kind: "error", text: error.message });
+    else setReport((data ?? []) as ReportRow[]);
+  }
+
+  function downloadCsv(filename: string, rows: string[][]) {
+    const csv = rows.map(row => row.map(value => `"${String(value ?? "").replaceAll('"', '""')}"`).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a"); link.href = url; link.download = filename; link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportHistory() {
+    downloadCsv("campuspulse-attendance-history.csv", [
+      ["Date", "Class", "Student", "Roll number", "Status", "Checked in at"],
+      ...history.map(row => [new Date(row.session_date).toLocaleString(), row.class_name, row.student_name, row.roll_number ?? "", row.status, row.checked_in_at ? new Date(row.checked_in_at).toLocaleString() : ""])
+    ]);
+  }
+
+  function exportReport() {
+    downloadCsv(`campuspulse-monthly-report-${reportMonth}.csv`, [
+      ["Class", "Section", "Student", "Roll number", "Sessions", "Present", "Attendance %"],
+      ...report.map(row => [row.class_name, row.section ?? "", row.student_name, row.roll_number ?? "", String(row.total_sessions), String(row.present_count), String(row.attendance_percent)])
+    ]);
+  }
+
+  async function signOut() { await supabase?.auth.signOut(); setProfile(null); setSessionId(""); setSessionCode(""); }
+
+  const college = process.env.NEXT_PUBLIC_COLLEGE_NAME || "CampusPulse College";
+
+  if (!supabase) return <main className="setup"><div className="setup-card"><div className="brand-mark"><Activity /></div><p className="eyebrow">CAMPUSPULSE SETUP</p><h1>Connect your college portal</h1><p className="muted">Add your Supabase project URL and anon key, then run all SQL migrations in order.</p><div className="steps"><p>01 · Create a Supabase project</p><p>02 · Run migrations 0001, 0002 and 0003</p><p>03 · Add values to .env.local</p><p>04 · Create the first account and promote it to admin in SQL</p></div><a className="primary-link" href="https://supabase.com/dashboard" target="_blank" rel="noreferrer">Open Supabase dashboard</a></div></main>;
+
+  if (!user) return <main className="auth-shell"><section className="auth-aside"><div className="brand"><span className="brand-mark"><Activity /></span><span>CampusPulse</span></div><div><p className="eyebrow">ONE COLLEGE. ONE CONNECTED CAMPUS.</p><h1>Attendance, without the paperwork.</h1><p className="muted light">A focused attendance workspace for students, teachers and college administration.</p></div><div className="aside-foot"><ShieldCheck size={17} /> College-managed access · Secure attendance records</div></section><section className="auth-panel"><div className="auth-card"><p className="eyebrow">WELCOME TO {college.toUpperCase()}</p><h2>Sign in to your portal</h2><p className="muted">Use your college account.</p><form onSubmit={signIn} className="form"><label>Email address<input type="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@college.edu" /></label><label>Password<input type="password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="Your password" /></label><button className="primary" disabled={busy}>{busy ? "Please wait…" : "Sign in"}</button></form><button className="text-button" type="button" onClick={resetPassword} disabled={busy}>Forgot password?</button><div className="or"><span>COLLEGE REGISTRATION</span></div><form onSubmit={signUp} className="form"><label>Full name<input required value={fullName} onChange={event => setFullName(event.target.value)} placeholder="Your full name" /></label><label>College email<input type="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@college.edu" /></label><label>Registration invitation<input required value={inviteCode} onChange={event => setInviteCode(event.target.value.toUpperCase())} placeholder="One-time code from administrator" /></label><label>Create password<input type="password" required minLength={8} value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 8 characters" /></label><button className="secondary" disabled={busy}>Register with invitation</button></form>{notice && <p className={notice.kind}>{notice.text}</p>}<p className="tiny">Registration requires a one-time invitation from your college administrator. For the first administrator account, use the bootstrap instructions in README.</p></div></section></main>;
+
+  return <main className="dashboard"><header className="topbar"><div className="brand"><span className="brand-mark"><Activity /></span><span>CampusPulse</span></div><div className="top-actions"><span className="role-pill">{profile?.role ?? "Loading role"}</span><span className="user-email">{user.email}</span><button className="icon-button" onClick={signOut} aria-label="Sign out"><LogOut size={18} /></button></div></header><div className="dash-wrap"><div className="welcome"><div><p className="eyebrow">{college.toUpperCase()}</p><h1>Good day, {profile?.full_name || user.user_metadata.full_name || "Campus member"}.</h1><p className="muted">Your attendance workspace is ready.</p></div><div className="date-chip"><CalendarDays size={17} /> College attendance portal</div></div>{notice && <p className={notice.kind}>{notice.text}</p>}{!profile ? <div className="panel">Loading your college profile…</div> : <><div className="stat-grid"><article className="stat-card"><Users /><span>Account role</span><strong>{profile.role}</strong></article><article className="stat-card"><BookOpen /><span>Institution</span><strong>Single college</strong></article><article className="stat-card"><Clock3 /><span>Check-in rule</span><strong>10 seconds</strong></article></div>
+  {profile.role === "admin" && <><div className="panel"><div className="panel-heading"><div><p className="eyebrow">REGISTRATION</p><h2>Invite students and teachers</h2><p className="muted">Each code can be used once. Share it privately with the intended person.</p></div><KeyRound /></div><div className="inline-form"><label>Account type<select value={inviteRole} onChange={event => setInviteRole(event.target.value as "student" | "teacher")}><option value="student">Student</option><option value="teacher">Teacher</option></select></label><button className="primary" onClick={generateInvite} disabled={busy}>Generate invitation</button></div>{generatedInvite && <div className="code-box"><span>One-time registration code</span><strong>{generatedInvite}</strong><button className="secondary compact" onClick={() => { void navigator.clipboard.writeText(generatedInvite); setNotice({ kind: "success", text: "Invitation copied." }); }}>Copy code</button></div>}</div>
+  <div className="panel"><div className="panel-heading"><div><p className="eyebrow">ADMINISTRATION</p><h2>Create a class</h2><p className="muted">Add a class and assign a teacher from this college.</p></div><BookOpen /></div><form className="form" onSubmit={createClass}><label>Class name<input required value={newClassName} onChange={event => setNewClassName(event.target.value)} placeholder="B.Tech Computer Science" /></label><label>Section<input value={newSection} onChange={event => setNewSection(event.target.value)} placeholder="A" /></label><label>Subject<input required value={newSubject} onChange={event => setNewSubject(event.target.value)} placeholder="Artificial Intelligence" /></label><label>Assigned teacher<select required value={teacherId} onChange={event => setTeacherId(event.target.value)}><option value="">Choose a teacher</option>{people.filter(person => person.role === "teacher" || person.role === "admin").map(person => <option key={person.id} value={person.id}>{person.full_name} · {person.role}</option>)}</select></label><button className="primary" disabled={busy || !teacherId}>Create class</button></form></div>
+  <div className="panel"><div className="panel-heading"><div><p className="eyebrow">STUDENT ROSTER</p><h2>Enroll a student</h2></div><Users /></div><form className="form" onSubmit={enrollStudent}><label>Class<select required value={classId} onChange={event => setClassId(event.target.value)}><option value="">Choose a class</option>{classes.map(item => <option key={item.id} value={item.id}>{item.name}{item.section ? " · " + item.section : ""} · {item.subject}</option>)}</select></label><label>Student<select required value={enrollStudentId} onChange={event => setEnrollStudentId(event.target.value)}><option value="">Choose a student</option>{people.filter(person => person.role === "student").map(person => <option key={person.id} value={person.id}>{person.full_name}{person.roll_number ? " · " + person.roll_number : ""}</option>)}</select></label><button className="primary" disabled={busy || !classId || !enrollStudentId}>Enroll student</button></form></div>
+  <div className="panel"><div className="panel-heading"><div><p className="eyebrow">MEMBER MANAGEMENT</p><h2>Update student or teacher</h2></div><Users /></div><form className="form" onSubmit={updateMember}><label>Member<select required value={memberId} onChange={event => chooseMember(event.target.value)}><option value="">Choose a member</option>{people.filter(person => person.role !== "admin").map(person => <option key={person.id} value={person.id}>{person.full_name} · {person.role}</option>)}</select></label><label>Full name<input required value={memberName} onChange={event => setMemberName(event.target.value)} /></label><label>Roll number<input value={memberRoll} onChange={event => setMemberRoll(event.target.value)} /></label><label>Role<select value={memberRole} onChange={event => setMemberRole(event.target.value as "student" | "teacher")}><option value="student">Student</option><option value="teacher">Teacher</option></select></label><button className="primary" disabled={busy || !memberId}>Save member</button></form><p className="tiny">Role changes are recorded in the audit log. Admin accounts cannot be modified here.</p></div>
+  <div className="panel"><div className="panel-heading"><div><p className="eyebrow">COLLEGE DIRECTORY</p><h2>Classes and people</h2></div><Users /></div><div className="register">{classes.map(item => <div key={item.id}><span>{item.name}{item.section ? " · " + item.section : ""} · {item.subject}</span><b>{people.find(person => person.id === item.teacher_id)?.full_name || "Assigned teacher"}</b></div>)}</div><p className="tiny">{people.length} accounts · {classes.length} classes</p></div></>}
+  {(profile.role === "teacher" || profile.role === "admin") && <div className="panel"><div className="panel-heading"><div><p className="eyebrow">TEACHER WORKSPACE</p><h2>Start an attendance session</h2></div><GraduationCap /></div><form className="inline-form" onSubmit={startSession}><label>Assigned class<select required value={classId} onChange={event => setClassId(event.target.value)}><option value="">Choose your class</option>{classes.filter(item => profile.role === "admin" || item.teacher_id === user.id).map(item => <option key={item.id} value={item.id}>{item.name}{item.section ? " · " + item.section : ""} · {item.subject}</option>)}</select></label><button className="primary" disabled={busy}>Start 10-second window</button></form>{sessionCode && <div className="code-box"><span>Share this one-time code immediately</span><strong>{sessionCode}</strong><small>Session ID: {sessionId}</small></div>}<div className="inline-form"><label>Session ID<input value={sessionId} onChange={event => setSessionId(event.target.value)} placeholder="Paste session ID" /></label><button className="secondary" onClick={loadRegister}>Load register</button></div>{attendanceRows.length > 0 && <div className="register">{attendanceRows.map((row, index) => <div key={row.student_id + index}><span>{row.student_name}</span><b>{row.status}</b></div>)}</div>}</div>}
+  {profile.role === "student" && <div className="panel"><div className="panel-heading"><div><p className="eyebrow">STUDENT WORKSPACE</p><h2>Mark your attendance</h2><p className="muted">Enter the session ID and one-time code before the 10-second window closes.</p></div><CheckCircle2 /></div><form className="form" onSubmit={checkIn}><label>Session ID<input required value={sessionId} onChange={event => setSessionId(event.target.value)} placeholder="Session UUID" /></label><label>One-time access code<input required value={accessCode} onChange={event => setAccessCode(event.target.value)} placeholder="Code from your teacher" /></label><button className="primary" disabled={busy}>Check in now</button></form></div>}
+  <div className="panel"><div className="panel-heading"><div><p className="eyebrow">ATTENDANCE RECORDS</p><h2>{profile.role === "student" ? "My attendance history" : "Attendance history"}</h2><p className="muted">Role-scoped records from your college.</p></div><CalendarDays /></div><div className="inline-form"><button className="secondary" onClick={loadHistory}>Refresh history</button><button className="secondary" onClick={exportHistory} disabled={!history.length}>Export CSV / Excel</button><button className="secondary" onClick={() => window.print()} disabled={!history.length}>Print / Save PDF</button></div><div className="register">{history.slice(0, 100).map((row, index) => <div key={row.session_id + row.student_id + index}><span>{new Date(row.session_date).toLocaleDateString()} · {row.class_name} · {row.student_name}</span><b>{row.status}</b></div>)}</div>{history.length > 100 && <p className="tiny">Showing latest 100 of {history.length} records. CSV export includes all loaded records.</p>}</div>
+  {(profile.role === "teacher" || profile.role === "admin") && <div className="panel"><div className="panel-heading"><div><p className="eyebrow">MONTHLY REPORT</p><h2>Class attendance summary</h2><p className="muted">Present sessions divided by scheduled attendance sessions.</p></div><BookOpen /></div><div className="inline-form"><label>Report month<input type="month" value={reportMonth} onChange={event => setReportMonth(event.target.value)} /></label><button className="primary" onClick={loadMonthlyReport}>Generate report</button></div>{report.length > 0 && <><div className="inline-form"><button className="secondary" onClick={exportReport}>Export report CSV / Excel</button><button className="secondary" onClick={() => window.print()}>Print / Save PDF</button></div><div className="register">{report.map(row => <div key={row.class_id + row.student_id}><span>{row.class_name}{row.section ? " · " + row.section : ""} · {row.student_name} · {row.present_count}/{row.total_sessions} sessions</span><b>{row.attendance_percent}%</b></div>)}</div></>}</div>}
+  </>}</div></main>;
 }
