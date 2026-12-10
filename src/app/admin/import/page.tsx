@@ -9,7 +9,7 @@ function parseCsv(text:string):Record<string,string>[] {
  for(let i=0;i<text.length;i++){const ch=text[i];if(quoted){if(ch==='"'&&text[i+1]==='"'){field+='"';i++;}else if(ch==='"')quoted=false;else field+=ch;}else if(ch==='"')quoted=true;else if(ch===","){row.push(field);field="";}else if(ch==="\n"){row.push(field);rows.push(row);row=[];field="";}else if(ch!=="\r")field+=ch;}
  row.push(field);if(row.some(x=>x.trim()))rows.push(row);
  if(!rows.length)return [];
- const headers=rows[0].map(x=>x.trim().toLowerCase().replace(/[\s-]+/g,"_"));
+ const headers=rows[0].map(x=>x.replace(/^\uFEFF/,"").trim().toLowerCase().replace(/[\s-]+/g,"_"));
  return rows.slice(1).filter(r=>r.some(x=>x.trim())).map(r=>Object.fromEntries(headers.map((h,i)=>[h,(r[i]??"").trim()])));
 }
 type CampusClass = { id: string; name: string; section: string | null; subject: string };
