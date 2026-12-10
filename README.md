@@ -24,7 +24,7 @@ A single-college attendance portal for one institution's students, teachers and 
    - `supabase/migrations/0003_attendance_history.sql`
 3. Insert the college row:
    `INSERT INTO public.college_settings (college_name,academic_year) VALUES ('Your College Name','2026-2027');`
-4. Create the first account through Supabase Auth or the app. The first profile is created as a student. Promote that profile to admin in SQL:
+4. Create the first Auth user from Supabase Dashboard → Authentication → Users (do not use the invitation form for bootstrap). The trigger creates its student profile. Promote that profile to admin in SQL:
    `UPDATE public.profiles SET role='admin' WHERE id='AUTH_USER_UUID';`
 5. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Never expose the service-role key in browser code.
 6. Run `npm install`, `npm run typecheck`, `npm run lint`, `npm run build`, then `npm run dev`.
