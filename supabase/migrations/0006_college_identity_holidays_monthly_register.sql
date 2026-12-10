@@ -82,8 +82,9 @@ begin
     case
       when h.id is not null then 'holiday'
       when coalesce(a.session_count,0)=0 then 'no-class'
-      when coalesce(a.has_present,false) then 'present'
+      when coalesce(a.has_present,false) and coalesce(a.has_absent,false) then 'partial'
       when coalesce(a.has_late,false) then 'late'
+      when coalesce(a.has_present,false) then 'present'
       when coalesce(a.has_excused,false) then 'excused'
       else 'absent'
     end,
@@ -95,12 +96,14 @@ begin
   left join lateral (
     select count(distinct s.id)::integer as session_count,
       bool_or(ar.status='present') as has_present,
+      bool_or(ar.status='absent') as has_absent,
       bool_or(ar.status='late') as has_late,
       bool_or(ar.status='excused') as has_excused
     from public.attendance_sessions s
     join public.attendance_records ar on ar.session_id=s.id and ar.student_id=p.id
-    where s.class_id=c.id and s.started_at>=d.day
-      and s.started_at<d.day+interval '1 day'
+    where s.class_id=c.id
+      and s.started_at >= (d.day::date::timestamp at time zone 'Asia/Kolkata')
+      and s.started_at < ((d.day::date + 1)::timestamp at time zone 'Asia/Kolkata')
   ) a on true
   left join lateral (
     select ch.id,ch.reason from public.college_holidays ch
