@@ -231,7 +231,7 @@ export default function Home() {
     await loadHistory();
   }
 
-  async function loadMonthlyReport() {
+  const loadMonthlyReport = useCallback(async () => {
     if (!supabase) return;
     const [{ data, error }, { data: registerData, error: registerError }] = await Promise.all([
       supabase.rpc("monthly_attendance_report", { p_month: `${reportMonth}-01`, p_class_id: null }),
@@ -241,7 +241,13 @@ export default function Home() {
     else setReport((data ?? []) as ReportRow[]);
     if (registerError) setNotice({ kind: "error", text: registerError.message });
     else setRegisterRows((registerData ?? []) as RegisterRow[]);
-  }
+  }, [supabase, reportMonth]);
+
+  useEffect(() => {
+    if (profile && (profile.role === "admin" || profile.role === "teacher")) {
+      void loadMonthlyReport();
+    }
+  }, [profile?.role, reportMonth, loadMonthlyReport]);
 
   async function saveCollegeSettings(event: React.FormEvent) {
     event.preventDefault();
