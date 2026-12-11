@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import ExcelJS from "exceljs";
 import { getSupabase } from "@/lib/supabase";
 import CollegeSessionHeader from "@/components/college-session-header";
 
@@ -42,6 +41,7 @@ export default function StudentImportPage() {
    let normalized:Record<string,string>[]=[];
    if(file.name.toLowerCase().endsWith(".csv")) normalized=parseCsv(await file.text());
    else {
+    const { default: ExcelJS } = await import("exceljs");
     const workbook=new ExcelJS.Workbook();
     await workbook.xlsx.load(await file.arrayBuffer());
     const sheet=workbook.worksheets[0];
@@ -61,6 +61,7 @@ export default function StudentImportPage() {
   } catch { setMessage("Could not read this file. Upload a valid .xlsx or .csv workbook."); }
  }
  async function downloadTemplate() {
+  const { default: ExcelJS } = await import("exceljs");
   const workbook=new ExcelJS.Workbook();
   const sheet=workbook.addWorksheet("Students");
   sheet.addRow(headers);
