@@ -175,7 +175,7 @@ export default function Home() {
       storm();
       return;
     }
-    if (loginRole === "student" && /^CP\\d{10}$/i.test(identifier)) {
+    if (loginRole === "student" && /^CP\d{10}$/i.test(identifier)) {
       setBusy(true);
       setNotice(null);
       const { data, error } = await supabase.functions.invoke("student-id-login", {
