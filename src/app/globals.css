@@ -150,3 +150,24 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
  body{background:#fff!important;color:#111!important}
  .panel,.stat-card{background:#fff!important;color:#111!important}
 }
+
+
+/* Role-aware authentication and lightweight storm feedback */
+.auth-card-motion{position:relative;isolation:isolate;border-radius:22px;transition:transform .18s ease,box-shadow .18s ease}
+.auth-card-motion::before,.auth-card-motion::after{content:"";position:absolute;inset:-18px;border-radius:28px;pointer-events:none;z-index:-1;opacity:0;transition:opacity .25s ease}
+.auth-card-motion::before{background:radial-gradient(ellipse at 15% 15%,rgba(77,133,255,.15),transparent 55%),radial-gradient(ellipse at 90% 85%,rgba(99,213,202,.13),transparent 55%);filter:blur(18px)}
+.auth-card-motion::after{inset:-1px;border:1px solid rgba(104,150,255,.22);box-shadow:0 18px 55px rgba(41,83,164,.09)}
+.auth-card-motion:hover::before,.auth-card-motion:hover::after{opacity:1}
+.role-switch{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:5px;margin:20px 0 4px;border:1px solid var(--line);border-radius:13px;background:var(--surface-soft)}
+.role-switch button{min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:12px;font-weight:700;transition:background .16s ease,color .16s ease,box-shadow .16s ease}
+.role-switch button.active{background:var(--surface);color:var(--blue);box-shadow:0 3px 12px rgba(25,48,83,.09)}
+.auth-submit{min-height:48px;letter-spacing:.1px}
+.auth-card-motion.is-storm{animation:auth-storm .55s ease both}
+.auth-card-motion.is-storm::before{opacity:1;background:radial-gradient(ellipse at 50% 0%,rgba(79,130,255,.25),transparent 65%)}
+.auth-card-motion.is-storm::after{opacity:1;border-color:rgba(91,139,255,.4)}
+@keyframes auth-storm{0%,100%{transform:translateX(0)}18%{transform:translateX(-5px)}36%{transform:translateX(5px)}54%{transform:translateX(-3px)}72%{transform:translateX(3px)}}
+.auth-aside{position:relative;overflow:hidden}
+.auth-aside::after{content:"";position:absolute;width: min(52vw,560px);aspect-ratio:1;right:-20%;top:18%;border-radius:50%;border:1px solid rgba(255,255,255,.12);box-shadow:0 0 0 34px rgba(255,255,255,.025),0 0 0 70px rgba(255,255,255,.02);pointer-events:none}
+.auth-aside>*{position:relative;z-index:1}
+@media(max-width:760px){.auth-aside::after{width:280px;right:-24%;top:5%}.role-switch{margin-top:16px}}
+@media(prefers-reduced-motion:reduce){.auth-card-motion.is-storm{animation:none}.role-switch button,.auth-card-motion{transition:none}}
