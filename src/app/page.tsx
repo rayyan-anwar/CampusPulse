@@ -24,6 +24,7 @@ export default function Home() {
   const [email, setEmail] = useState("");
   const [loginRole, setLoginRole] = useState<"student" | "teacher" | "admin">("student");
   const [stormActive, setStormActive] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [inviteCode, setInviteCode] = useState("");
@@ -410,47 +411,53 @@ export default function Home() {
 
   if (!supabase) return <main className="setup"><div className="setup-card"><div className="brand-mark"><Activity /></div><p className="eyebrow">CAMPUSPULSE SETUP</p><h1>Connect your college portal</h1><p className="muted">Add your Supabase project URL and anon key, then run all SQL migrations in order.</p><div className="steps"><p>01 · Create a Supabase project</p><p>02 · Run migrations 0001 through 0006</p><p>03 · Add values to .env.local</p><p>04 · Run migration 0006 for college identity, logo and holidays</p><p>05 · Create the first Auth user in Supabase dashboard, then promote it to admin in SQL</p></div><a className="primary-link" href="https://supabase.com/dashboard" target="_blank" rel="noreferrer">Open Supabase dashboard</a></div></main>;
 
-  if (!user) return <main className="auth-shell">
-    <section className="auth-aside">
-      <div className="brand"><span className="brand-mark"><img src={collegeLogo} alt={college + " logo"} /></span><span>{college}</span></div>
-      <div className="auth-hero">
-        <p className="eyebrow">ONE COLLEGE. ONE CONNECTED CAMPUS.</p>
-        <h1>Attendance, without the paperwork.</h1>
-        <p className="muted light">A focused attendance workspace for students, teachers and college administration.</p>
-      </div>
-      <div className="aside-foot"><ShieldCheck size={17} /> College-managed access · Secure attendance records</div>
-    </section>
-    <section className="auth-panel">
-      <div className={`auth-card auth-card-motion${stormActive ? " is-storm" : ""}`}>
-        <p className="eyebrow">WELCOME TO {college.toUpperCase()}</p>
-        <h2>{loginRole === "admin" ? "Administrator sign in" : `${loginRole === "teacher" ? "Teacher" : "Student"} sign in`}</h2>
-        <p className="muted">Choose the portal assigned to your college account.</p>
-        <div className="role-switch" role="group" aria-label="Choose login portal">
-          <button type="button" className={loginRole === "student" ? "active" : ""} onClick={() => setLoginRole("student")} aria-pressed={loginRole === "student"}>Student</button>
-          <button type="button" className={loginRole === "teacher" ? "active" : ""} onClick={() => setLoginRole("teacher")} aria-pressed={loginRole === "teacher"}>Teacher</button>
-          <button type="button" className={loginRole === "admin" ? "active" : ""} onClick={() => setLoginRole("admin")} aria-pressed={loginRole === "admin"}>Admin</button>
+  if (!user) return <main className={`auth-shell aurora-auth${stormActive ? " auth-shake" : ""}`}>
+    <div className="aurora-scene" aria-hidden="true"><span className="aurora-orb orb-one" /><span className="aurora-orb orb-two" /><span className="aurora-orb orb-three" /><span className="aurora-grid" /></div>
+    <header className="aurora-brand">
+      <span className="brand-mark"><img src={collegeLogo} alt="" /></span>
+      <span>{college}</span>
+      <span className="secure-label"><ShieldCheck size={14} /> SECURE CAMPUS ACCESS</span>
+    </header>
+    <section className="auth-panel aurora-panel">
+      <div className={`auth-card auth-card-motion aurora-card${stormActive ? " is-storm" : ""}`}>
+        <div className="aurora-card-glow" aria-hidden="true" />
+        <p className="eyebrow aurora-eyebrow">{authMode === "login" ? "WELCOME BACK" : "JOIN YOUR CAMPUS"}</p>
+        <h2>{authMode === "login" ? "Your campus, connected." : "Create your campus account."}</h2>
+        <p className="muted aurora-copy">{authMode === "login" ? "Sign in to continue to your attendance workspace." : "Register with the one-time invitation shared by your college."}</p>
+        <div className="auth-mode-switch" role="tablist" aria-label="Authentication">
+          <button type="button" role="tab" aria-selected={authMode === "login"} className={authMode === "login" ? "active" : ""} onClick={() => { setAuthMode("login"); setNotice(null); }}>Sign in</button>
+          <button type="button" role="tab" aria-selected={authMode === "signup"} className={authMode === "signup" ? "active" : ""} onClick={() => { setAuthMode("signup"); setNotice(null); }}>Create account</button>
         </div>
-        <form onSubmit={signIn} className="form">
-          <label>{loginRole === "student" ? "Student ID or college email" : "College email"}
-            <input type="text" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} placeholder={loginRole === "student" ? "CP2026000001 or you@college.edu" : "you@college.edu"} />
-          </label>
-          <label>Password
-            <input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="Your password" />
-          </label>
-          <button className="primary auth-submit" disabled={busy}>{busy ? "Please wait…" : "Sign in securely"}</button>
-        </form>
-        <button className="text-button" type="button" onClick={resetPassword} disabled={busy}>Forgot password?</button>
-        <div className="or"><span>NEW COLLEGE MEMBER</span></div>
-        <form onSubmit={signUp} className="form">
-          <label>Full name<input required value={fullName} onChange={event => setFullName(event.target.value)} placeholder="Your full name" /></label>
-          <label>College email<input type="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@college.edu" /></label>
-          <label>Registration invitation<input required value={inviteCode} onChange={event => setInviteCode(event.target.value.toUpperCase())} placeholder="One-time code from administrator" /></label>
-          <label>Create password<input type="password" required minLength={8} value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 8 characters" /></label>
-          <button className="secondary" disabled={busy}>Register with invitation</button>
-        </form>
+        {authMode === "login" ? <>
+          <div className="role-switch" role="group" aria-label="Choose login portal">
+            <button type="button" className={loginRole === "student" ? "active" : ""} onClick={() => setLoginRole("student")} aria-pressed={loginRole === "student"}>Student</button>
+            <button type="button" className={loginRole === "teacher" ? "active" : ""} onClick={() => setLoginRole("teacher")} aria-pressed={loginRole === "teacher"}>Teacher</button>
+            <button type="button" className={loginRole === "admin" ? "active" : ""} onClick={() => setLoginRole("admin")} aria-pressed={loginRole === "admin"}>Admin</button>
+          </div>
+          <form onSubmit={signIn} className="form aurora-form">
+            <label>{loginRole === "student" ? "Student ID or college email" : "College email"}
+              <input type="text" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} placeholder={loginRole === "student" ? "CP2026000001 or you@college.edu" : "you@college.edu"} />
+            </label>
+            <label>Password
+              <input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="Enter your password" />
+            </label>
+            <button className="primary auth-submit aurora-submit" disabled={busy}>{busy ? "Please wait…" : "Sign in securely"}</button>
+          </form>
+          <button className="text-button aurora-forgot" type="button" onClick={resetPassword} disabled={busy}>Forgot password?</button>
+        </> : <>
+          <form onSubmit={signUp} className="form aurora-form signup-form">
+            <label>Full name<input required autoComplete="name" value={fullName} onChange={event => setFullName(event.target.value)} placeholder="Your full name" /></label>
+            <label>College email<input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@college.edu" /></label>
+            <label>Registration invitation<input required value={inviteCode} onChange={event => setInviteCode(event.target.value.toUpperCase())} placeholder="One-time code from administrator" /></label>
+            <label>Create password<input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 8 characters" /></label>
+            <button className="primary auth-submit aurora-submit" disabled={busy}>{busy ? "Please wait…" : "Create account"}</button>
+          </form>
+          <p className="tiny aurora-note">Your invitation determines the account role. Admin privileges can only be granted by the college administrator.</p>
+        </>}
         {notice && <p className={notice.kind} role="status" aria-live="polite">{notice.text}</p>}
-        <p className="tiny">Registration requires a one-time invitation. Portal selection never grants a role: access is verified against your college profile. Admin access is granted only by the college administrator.</p>
+        <p className="tiny aurora-note">{authMode === "login" ? "Access is verified against your college account. Selecting a portal does not grant permissions." : "Registration is restricted to valid one-time college invitations."}</p>
       </div>
+      <p className="aurora-footer">CAMPUSPULSE <span>•</span> ONE COLLEGE. ONE CONNECTED CAMPUS.</p>
     </section>
   </main>;
 
