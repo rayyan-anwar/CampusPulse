@@ -1,6 +1,15 @@
 name: CampusPulse native installers
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/native-builds.yml'
+      - 'capacitor.config.ts'
+      - 'src-tauri/**'
+      - 'package.json'
+      - 'public/index.html'
+      - 'public/campuspulse-icon.svg'
   workflow_dispatch:
     inputs:
       platform:
@@ -18,7 +27,7 @@ permissions:
 
 jobs:
   android:
-    if: ${{ inputs.platform == 'both' || inputs.platform == 'android' }}
+    if: ${{ github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'android' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +54,7 @@ jobs:
           retention-days: 14
 
   macos:
-    if: ${{ inputs.platform == 'both' || inputs.platform == 'macos' }}
+    if: ${{ github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'macos' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
