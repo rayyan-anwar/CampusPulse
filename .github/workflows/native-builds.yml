@@ -72,12 +72,12 @@ jobs:
         run: npx tauri icon public/campuspulse-icon.svg
       - name: Generate Tauri iOS project
         run: npx tauri ios init --ci
-      - name: Build iOS device archive
-        run: npx tauri ios build --target aarch64 --ci --export-method debugging
+      - name: Build iOS Simulator app (no signing certificate required)
+        run: npx tauri ios build --target aarch64-sim --ci
       - name: Upload iOS build output
         uses: actions/upload-artifact@v4
         with:
-          name: CampusPulse-iOS-build
+          name: CampusPulse-iOS-Simulator
           path: src-tauri/gen/apple/build/**
           if-no-files-found: error
           retention-days: 14
