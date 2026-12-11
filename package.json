@@ -12,7 +12,7 @@
     "android:setup": "tauri android init --ci",
     "android:build": "tauri android build --apk --ci",
     "ios:setup": "tauri ios init --ci",
-    "ios:build": "tauri ios build --target aarch64 --ci",
+    "ios:build": "tauri ios build --target aarch64-sim --ci",
     "desktop:build": "tauri build --no-sign"
   },
   "dependencies": {
