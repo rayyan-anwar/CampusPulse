@@ -1,60 +1,61 @@
-name: CampusPulse native installers
+name: CampusPulse Rust native builds
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/native-builds.yml'
-      - 'capacitor.config.ts'
-      - 'src-tauri/**'
-      - 'package.json'
-      - 'public/index.html'
-      - 'public/campuspulse-icon.svg'
   workflow_dispatch:
     inputs:
       platform:
-        description: Which installer to build
+        description: Choose the native build
         required: true
         type: choice
-        default: both
+        default: all
         options:
-          - both
+          - all
           - android
+          - ios
+          - windows
           - macos
+          - linux
 
 permissions:
   contents: read
 
 jobs:
   android:
-    if: ${{ github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'android' }}
+    if: ${{ inputs.platform == 'all' || inputs.platform == 'android' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - name: Install dependencies
-        run: npm install
-      - name: Generate Android project
-        run: npx cap add android
-      - name: Sync Capacitor
-        run: npx cap sync android
-      - name: Build installable debug APK
-        run: cd android && ./gradlew assembleDebug
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+      - name: Configure Android NDK
+        run: echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - run: npm install
+      - name: Generate Tauri Android project
+        run: npx tauri android init --ci
+      - name: Build APK
+        run: npx tauri android build --apk --ci
+      - name: Verify APK exists
+        run: test -n "$(find src-tauri/gen/android/app/build/outputs -type f -name '*.apk' -print -quit)"
       - uses: actions/upload-artifact@v4
         with:
           name: CampusPulse-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: src-tauri/gen/android/app/build/outputs/**/*.apk
           if-no-files-found: error
           retention-days: 14
 
-  macos:
-    if: ${{ github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'macos' }}
+  ios:
+    if: ${{ inputs.platform == 'all' || inputs.platform == 'ios' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -62,15 +63,75 @@ jobs:
         with:
           node-version: 24
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install dependencies
-        run: npm install
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+      - run: npm install
+      - name: Generate Tauri iOS project
+        run: npx tauri ios init --ci
+      - name: Build iOS device archive
+        run: npx tauri ios build --target aarch64 --ci --export-method debugging
+      - name: Upload iOS build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: CampusPulse-iOS-build
+          path: src-tauri/gen/apple/build/**
+          if-no-files-found: error
+          retention-days: 14
+
+  windows:
+    if: ${{ inputs.platform == 'all' || inputs.platform == 'windows' }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm install
+      - run: npx tauri build --no-sign --bundles msi,nsis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CampusPulse-Windows
+          path: src-tauri/target/release/bundle/**
+          if-no-files-found: error
+          retention-days: 14
+
+  macos:
+    if: ${{ inputs.platform == 'all' || inputs.platform == 'macos' }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm install
       - name: Generate native app icons
         run: npx tauri icon public/campuspulse-icon.svg
-      - name: Build macOS DMG
-        run: npx tauri build --bundles dmg
+      - run: npx tauri build --no-sign --bundles dmg
       - uses: actions/upload-artifact@v4
         with:
           name: CampusPulse-macOS-DMG
           path: src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+  linux:
+    if: ${{ inputs.platform == 'all' || inputs.platform == 'linux' }}
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux dependencies
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev patchelf
+      - run: npm install
+      - run: npx tauri build --no-sign --bundles deb,appimage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CampusPulse-Linux
+          path: src-tauri/target/release/bundle/**
           if-no-files-found: error
           retention-days: 14
