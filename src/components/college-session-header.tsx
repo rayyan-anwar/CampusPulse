@@ -45,7 +45,7 @@ export default function CollegeSessionHeader() {
     router.replace("/");
   }
 
-  if (!brand) return <header className="topbar"><span className="brand">Loading college identity…</span></header>;
+  if (!brand) return null;
 
   return (
     <header className="topbar">
