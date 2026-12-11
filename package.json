@@ -13,7 +13,8 @@
     "android:build": "tauri android build --apk --ci",
     "ios:setup": "tauri ios init --ci",
     "ios:build": "tauri ios build --target aarch64-sim --ci",
-    "desktop:build": "tauri build --no-sign"
+    "desktop:build": "tauri build --no-sign",
+    "tauri": "tauri"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
