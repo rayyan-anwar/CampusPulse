@@ -74,45 +74,44 @@ Students see their own attendance history. Teachers see history and monthly summ
 - Do not commit student data, credentials, service-role keys or database passwords.
 
 
-## Android and macOS apps
+## Native apps (Rust + Tauri 2)
 
-CampusPulse includes lightweight native shells around the same secure, hosted portal. Both apps use the existing Supabase authentication, database and role permissions; there is no second database or separate user account system.
+CampusPulse uses one **Tauri 2 / Rust native shell** for Android, iPhone, Windows PC, macOS and Linux. The previous Capacitor Android wrapper has been retired. All native clients use the same hosted CampusPulse portal and the same Supabase authentication, database and row-level security.
 
-- Android: Capacitor 9. The app loads the production HTTPS portal in an Android WebView.
-- macOS: Tauri 2. The app opens the same HTTPS portal in a native desktop window.
-- PWA: the web portal exposes an installable web-app manifest and branded icon.
-- An internet connection is required. Attendance check-ins remain server-validated; private attendance data is not cached for offline use.
+- Android: APK build with Tauri.
+- iPhone: iOS app build with Tauri. iOS builds require macOS and Xcode.
+- Windows PC: MSI and NSIS installers.
+- macOS: DMG installer.
+- Linux PC: DEB and AppImage packages.
+- The app shell is Rust-based, but the current portal UI remains the existing Next.js web frontend loaded over HTTPS. This avoids duplicating the attendance product in multiple codebases. It is not yet an offline-first or fully Rust-rendered UI.
+- Internet is required. Attendance check-ins remain server-validated; private attendance data is not cached for offline use.
 
-### Build Android APK
+### Build locally
 
-Requires Node.js 24, Android Studio and Android SDK. From the repository root:
+Install Node.js 24 and Rust. Android additionally needs Android Studio, Android SDK and NDK. iPhone builds require a Mac with full Xcode and CocoaPods. Then:
 
 ```bash
 npm install
 npm run android:setup
-npm run android:sync
+npm run android:build
 ```
 
-Open the generated Android project in Android Studio, or build a debug APK:
+For iPhone, on macOS:
 
 ```bash
-cd android
-./gradlew assembleDebug
+npm run ios:setup
+npm run ios:build
 ```
 
-The installable debug APK is created at `android/app/build/outputs/apk/debug/app-debug.apk`.
-
-### Build macOS DMG
-
-Requires a Mac, Xcode Command Line Tools, Node.js 24 and Rust:
+For the current desktop OS:
 
 ```bash
-npm install
+npm run native:icons
 npm run desktop:build
 ```
 
-The DMG is created under `src-tauri/target/release/bundle/dmg/`. The initial build is unsigned. Distribution outside the Mac App Store requires Apple Developer ID code signing and notarization.
+### Build installers in GitHub Actions
 
-### Build both installers in GitHub Actions
+Open GitHub → Actions → **CampusPulse Rust native builds** → Run workflow. Choose `all`, `android`, `ios`, `windows`, `macos` or `linux`. Download the resulting files from the workflow run's Artifacts section. Builds are manual-only to avoid consuming Actions minutes on every push.
 
-Open GitHub → Actions → **CampusPulse native installers** → Run workflow. Choose `both`, `android` or `macos`. Download the resulting APK/DMG from the workflow run's Artifacts section. The workflow is manual-only to avoid consuming private-repository Actions minutes on every push.
+**iPhone distribution note:** an iOS build artifact is not automatically an App Store release. Installing on personal devices or distributing through TestFlight/App Store requires Apple signing and the appropriate Apple Developer account/provisioning setup. The CI job attempts an unsigned/debugging export; if Xcode requires signing credentials, the iOS job will report that rather than silently claiming an installable IPA.
