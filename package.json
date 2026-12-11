@@ -8,10 +8,12 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "android:setup": "cap add android",
-    "android:sync": "cap sync android",
-    "android:open": "cap open android",
-    "desktop:build": "tauri build --bundles dmg"
+    "native:icons": "tauri icon public/campuspulse-icon.svg",
+    "android:setup": "tauri android init --ci",
+    "android:build": "tauri android build --apk --ci",
+    "ios:setup": "tauri ios init --ci",
+    "ios:build": "tauri ios build --target aarch64 --ci",
+    "desktop:build": "tauri build --no-sign"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",
@@ -19,9 +21,7 @@
     "next": "^15.5.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "exceljs": "^4.4.0",
-    "@capacitor/android": "^9.0.0",
-    "@capacitor/core": "^9.0.0"
+    "exceljs": "^4.4.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -30,7 +30,6 @@
     "eslint": "^9.0.0",
     "eslint-config-next": "^15.5.0",
     "typescript": "^5.8.0",
-    "@capacitor/cli": "^9.0.0",
     "@tauri-apps/cli": "^2.0.0"
   }
 }
