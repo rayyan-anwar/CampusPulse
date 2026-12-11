@@ -25,14 +25,17 @@
   },
   "bundle": {
     "active": true,
-    "targets": [
-      "dmg"
-    ],
+    "targets": ["dmg", "msi", "nsis", "deb", "appimage"],
     "category": "Education",
     "shortDescription": "College attendance and student portal",
     "longDescription": "CampusPulse is a college attendance workspace for administrators, teachers and students.",
     "macOS": {
       "minimumSystemVersion": "11.0"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
     }
   }
 }
