@@ -36,6 +36,7 @@ A single-college attendance portal for one institution's students, teachers and 
    - `supabase/migrations/0011_student_approvals_timetable_teacher_hours.sql`
    - `supabase/migrations/0012_student_photo_approval.sql`
    - `supabase/migrations/0013_private_student_details_access.sql`
+   - `supabase/migrations/0014_teacher_private_data_minimization.sql`
    - `supabase/migrations/0014_sanitized_teacher_profile_queue.sql`
    - `supabase/migrations/0015_student_auth_lookup_permissions.sql`
    - `supabase/migrations/0016_clear_student_id_on_role_change.sql`
