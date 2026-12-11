@@ -5,6 +5,8 @@ import { Activity, BookOpen, CalendarDays, CheckCircle2, Clock3, GraduationCap, 
 import type { User } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase";
 
+const indiaToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+
 type Role = "admin" | "teacher" | "student";
 type Profile = { full_name: string; role: Role; college_id: string };
 type Person = { id: string; full_name: string; role: Role; roll_number: string | null };
@@ -33,12 +35,12 @@ export default function Home() {
   const [attendanceRows, setAttendanceRows] = useState<HistoryRow[]>([]);
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const [report, setReport] = useState<ReportRow[]>([]);
-  const [reportMonth, setReportMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [reportMonth, setReportMonth] = useState(indiaToday().slice(0, 7));
   const [collegeSettings, setCollegeSettings] = useState<CollegeSettings | null>(null);
   const [collegeNameDraft, setCollegeNameDraft] = useState("");
   const [academicYearDraft, setAcademicYearDraft] = useState("");
   const [logoFile, setLogoFile] = useState<File | null>(null);
-  const [holidayDate, setHolidayDate] = useState(new Date().toISOString().slice(0, 10));
+  const [holidayDate, setHolidayDate] = useState(indiaToday());
   const [holidayReason, setHolidayReason] = useState("");
   const [holidayClassId, setHolidayClassId] = useState("");
   const [registerRows, setRegisterRows] = useState<RegisterRow[]>([]);
