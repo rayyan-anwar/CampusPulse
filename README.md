@@ -114,4 +114,4 @@ npm run desktop:build
 
 Open GitHub → Actions → **CampusPulse Rust native builds** → Run workflow. Choose `all`, `android`, `ios`, `windows`, `macos` or `linux`. Download the resulting files from the workflow run's Artifacts section. Builds are manual-only to avoid consuming Actions minutes on every push.
 
-**iPhone distribution note:** an iOS build artifact is not automatically an App Store release. Installing on personal devices or distributing through TestFlight/App Store requires Apple signing and the appropriate Apple Developer account/provisioning setup. The CI job attempts an unsigned/debugging export; if Xcode requires signing credentials, the iOS job will report that rather than silently claiming an installable IPA.
+**iPhone distribution note:** the CI iOS job builds a simulator app for verification, not a physical-iPhone IPA. A physical-device IPA and TestFlight/App Store release require Apple signing certificates and provisioning. Until signing is configured, iPhone users can install the existing portal from Safari using Share → Add to Home Screen.
