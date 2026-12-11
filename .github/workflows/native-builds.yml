@@ -1,6 +1,13 @@
 name: CampusPulse Rust native builds
 
 on:
+  push:
+    paths:
+      - '.github/workflows/native-builds.yml'
+      - 'src-tauri/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'public/campuspulse-icon.svg'
   workflow_dispatch:
     inputs:
       platform:
