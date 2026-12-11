@@ -22,6 +22,8 @@ export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [email, setEmail] = useState("");
+  const [loginRole, setLoginRole] = useState<"student" | "teacher" | "admin">("student");
+  const [stormActive, setStormActive] = useState(false);
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [inviteCode, setInviteCode] = useState("");
@@ -130,27 +132,90 @@ export default function Home() {
 
   useEffect(() => { if (profile) void loadHistory(); }, [profile, loadHistory]);
 
+  function storm() {
+    setStormActive(true);
+    window.setTimeout(() => setStormActive(false), 650);
+  }
+
+  async function finishSignIn(expectedRole: "student" | "teacher" | "admin") {
+    if (!supabase) return;
+    const { data: { user: signedInUser }, error: userError } = await supabase.auth.getUser();
+    if (userError || !signedInUser) {
+      await supabase.auth.signOut();
+      setBusy(false);
+      setNotice({ kind: "error", text: userError?.message || "Unable to verify this account." });
+      return;
+    }
+    const { data: account, error: profileError } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", signedInUser.id)
+      .single();
+    if (profileError || account?.role !== expectedRole) {
+      await supabase.auth.signOut();
+      setBusy(false);
+      setNotice({
+        kind: "error",
+        text: profileError ? profileError.message : `This account is not registered as a ${expectedRole}. Choose the correct portal or contact your administrator.`
+      });
+      storm();
+      return;
+    }
+    setBusy(false);
+    setNotice({ kind: "success", text: "Signed in. Loading your portal…" });
+  }
+
   async function signIn(event: React.FormEvent) {
     event.preventDefault();
     if (!supabase) return;
-    setBusy(true); setNotice(null);
-    if (/^CP\d{10}$/i.test(email.trim())) {
-      const { data, error } = await supabase.functions.invoke("student-id-login", { body: { student_id: email.trim(), password } });
-      if (!error && data?.session) {
-        const { error: sessionError } = await supabase.auth.setSession({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
-        setBusy(false);
-        setNotice(sessionError ? { kind: "error", text: sessionError.message } : { kind: "success", text: "Signed in with Student ID. Loading your portal…" });
-        return;
-      }
-      const alias = `${email.trim().toLowerCase()}@login.campuspulse.invalid`;
-      const { error: aliasError } = await supabase.auth.signInWithPassword({ email: alias, password });
-      setBusy(false);
-      setNotice(aliasError ? { kind: "error", text: error?.message || data?.error || aliasError.message || "Student ID sign-in failed." } : { kind: "success", text: "Signed in with Student ID. Loading your portal…" });
+    const identifier = email.trim();
+    if (!identifier || !password) {
+      setNotice({ kind: "error", text: "Enter your login ID/email and password." });
+      storm();
       return;
     }
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setBusy(false);
-    setNotice(error ? { kind: "error", text: error.message } : { kind: "success", text: "Signed in. Loading your portal…" });
+    if (loginRole === "student" && /^CP\\d{10}$/i.test(identifier)) {
+      setBusy(true);
+      setNotice(null);
+      const { data, error } = await supabase.functions.invoke("student-id-login", {
+        body: { student_id: identifier, password }
+      });
+      if (!error && data?.session) {
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: data.session.access_token,
+          refresh_token: data.session.refresh_token
+        });
+        if (sessionError) {
+          setBusy(false);
+          setNotice({ kind: "error", text: sessionError.message });
+          storm();
+          return;
+        }
+        await finishSignIn("student");
+        return;
+      }
+      const alias = `${identifier.toLowerCase()}@login.campuspulse.invalid`;
+      const { error: aliasError } = await supabase.auth.signInWithPassword({ email: alias, password });
+      if (aliasError) {
+        setBusy(false);
+        setNotice({ kind: "error", text: error?.message || data?.error || aliasError.message || "Student ID sign-in failed." });
+        storm();
+        return;
+      }
+      await finishSignIn("student");
+      return;
+    }
+
+    setBusy(true);
+    setNotice(null);
+    const { error } = await supabase.auth.signInWithPassword({ email: identifier, password });
+    if (error) {
+      setBusy(false);
+      setNotice({ kind: "error", text: error.message });
+      storm();
+      return;
+    }
+    await finishSignIn(loginRole);
   }
 
   async function signUp(event: React.FormEvent) {
@@ -345,7 +410,49 @@ export default function Home() {
 
   if (!supabase) return <main className="setup"><div className="setup-card"><div className="brand-mark"><Activity /></div><p className="eyebrow">CAMPUSPULSE SETUP</p><h1>Connect your college portal</h1><p className="muted">Add your Supabase project URL and anon key, then run all SQL migrations in order.</p><div className="steps"><p>01 · Create a Supabase project</p><p>02 · Run migrations 0001 through 0006</p><p>03 · Add values to .env.local</p><p>04 · Run migration 0006 for college identity, logo and holidays</p><p>05 · Create the first Auth user in Supabase dashboard, then promote it to admin in SQL</p></div><a className="primary-link" href="https://supabase.com/dashboard" target="_blank" rel="noreferrer">Open Supabase dashboard</a></div></main>;
 
-  if (!user) return <main className="auth-shell"><section className="auth-aside"><div className="brand"><span className="brand-mark"><img src={collegeLogo} alt={college + " logo"} /></span><span>{college}</span></div><div><p className="eyebrow">ONE COLLEGE. ONE CONNECTED CAMPUS.</p><h1>Attendance, without the paperwork.</h1><p className="muted light">A focused attendance workspace for students, teachers and college administration.</p></div><div className="aside-foot"><ShieldCheck size={17} /> College-managed access · Secure attendance records</div></section><section className="auth-panel"><div className="auth-card"><p className="eyebrow">WELCOME TO {college.toUpperCase()}</p><h2>Sign in to your portal</h2><p className="muted">Use your college account.</p><form onSubmit={signIn} className="form"><label>Email or Student ID<input type="text" required value={email} onChange={event => setEmail(event.target.value)} placeholder="CP2026000001 or you@college.edu" /></label><label>Password<input type="password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="Your password" /></label><button className="primary" disabled={busy}>{busy ? "Please wait…" : "Sign in"}</button></form><button className="text-button" type="button" onClick={resetPassword} disabled={busy}>Forgot password?</button><div className="or"><span>COLLEGE REGISTRATION</span></div><form onSubmit={signUp} className="form"><label>Full name<input required value={fullName} onChange={event => setFullName(event.target.value)} placeholder="Your full name" /></label><label>College email<input type="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@college.edu" /></label><label>Registration invitation<input required value={inviteCode} onChange={event => setInviteCode(event.target.value.toUpperCase())} placeholder="One-time code from administrator" /></label><label>Create password<input type="password" required minLength={8} value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 8 characters" /></label><button className="secondary" disabled={busy}>Register with invitation</button></form>{notice && <p className={notice.kind}>{notice.text}</p>}<p className="tiny">Registration requires a one-time invitation from your college administrator. For the first administrator account, use the bootstrap instructions in README.</p></div></section></main>;
+  if (!user) return <main className="auth-shell">
+    <section className="auth-aside">
+      <div className="brand"><span className="brand-mark"><img src={collegeLogo} alt={college + " logo"} /></span><span>{college}</span></div>
+      <div className="auth-hero">
+        <p className="eyebrow">ONE COLLEGE. ONE CONNECTED CAMPUS.</p>
+        <h1>Attendance, without the paperwork.</h1>
+        <p className="muted light">A focused attendance workspace for students, teachers and college administration.</p>
+      </div>
+      <div className="aside-foot"><ShieldCheck size={17} /> College-managed access · Secure attendance records</div>
+    </section>
+    <section className="auth-panel">
+      <div className={`auth-card auth-card-motion${stormActive ? " is-storm" : ""}`}>
+        <p className="eyebrow">WELCOME TO {college.toUpperCase()}</p>
+        <h2>{loginRole === "admin" ? "Administrator sign in" : `${loginRole === "teacher" ? "Teacher" : "Student"} sign in`}</h2>
+        <p className="muted">Choose the portal assigned to your college account.</p>
+        <div className="role-switch" role="group" aria-label="Choose login portal">
+          <button type="button" className={loginRole === "student" ? "active" : ""} onClick={() => setLoginRole("student")} aria-pressed={loginRole === "student"}>Student</button>
+          <button type="button" className={loginRole === "teacher" ? "active" : ""} onClick={() => setLoginRole("teacher")} aria-pressed={loginRole === "teacher"}>Teacher</button>
+          <button type="button" className={loginRole === "admin" ? "active" : ""} onClick={() => setLoginRole("admin")} aria-pressed={loginRole === "admin"}>Admin</button>
+        </div>
+        <form onSubmit={signIn} className="form">
+          <label>{loginRole === "student" ? "Student ID or college email" : "College email"}
+            <input type="text" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} placeholder={loginRole === "student" ? "CP2026000001 or you@college.edu" : "you@college.edu"} />
+          </label>
+          <label>Password
+            <input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="Your password" />
+          </label>
+          <button className="primary auth-submit" disabled={busy}>{busy ? "Please wait…" : "Sign in securely"}</button>
+        </form>
+        <button className="text-button" type="button" onClick={resetPassword} disabled={busy}>Forgot password?</button>
+        <div className="or"><span>NEW COLLEGE MEMBER</span></div>
+        <form onSubmit={signUp} className="form">
+          <label>Full name<input required value={fullName} onChange={event => setFullName(event.target.value)} placeholder="Your full name" /></label>
+          <label>College email<input type="email" required value={email} onChange={event => setEmail(event.target.value)} placeholder="you@college.edu" /></label>
+          <label>Registration invitation<input required value={inviteCode} onChange={event => setInviteCode(event.target.value.toUpperCase())} placeholder="One-time code from administrator" /></label>
+          <label>Create password<input type="password" required minLength={8} value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 8 characters" /></label>
+          <button className="secondary" disabled={busy}>Register with invitation</button>
+        </form>
+        {notice && <p className={notice.kind} role="status" aria-live="polite">{notice.text}</p>}
+        <p className="tiny">Registration requires a one-time invitation. Portal selection never grants a role: access is verified against your college profile. Admin access is granted only by the college administrator.</p>
+      </div>
+    </section>
+  </main>;
 
   return <main className="dashboard"><header className="topbar"><div className="brand"><span className="brand-mark"><img src={collegeLogo} alt="" /></span><span>{college}</span></div><div className="top-actions"><span className="role-pill">{profile?.role ?? "Loading role"}</span><span className="user-email">{user.email}</span><button className="icon-button" onClick={signOut} aria-label="Sign out"><LogOut size={18} /></button></div></header><div className="dash-wrap"><div className="welcome"><div><p className="eyebrow">{college.toUpperCase()}</p><h1>Good day, {profile?.full_name || user.user_metadata.full_name || "Campus member"}.</h1><p className="muted">Your attendance workspace is ready.</p></div><div className="date-chip"><CalendarDays size={17} /> College attendance portal</div></div>{notice && <p className={notice.kind}>{notice.text}</p>}{!profile ? <div className="panel">Loading your college profile…</div> : <><nav className="inline-form" aria-label="CampusPulse tools"><a className="secondary" href="/timetable">Weekly timetable</a><a className="secondary" href="/profile-requests">Profile updates & approvals</a>{profile.role === "student" && <a className="secondary" href="/student/profile">My profile</a>}{profile.role === "admin" && <a className="secondary" href="/admin/students">Student records</a>}{profile.role === "admin" && <a className="secondary" href="/admin/courses">Course management</a>}{profile.role === "admin" && <a className="secondary" href="/admin/import">Excel student import</a>}</nav><div className="stat-grid"><article className="stat-card"><Users /><span>Account role</span><strong>{profile.role}</strong></article><article className="stat-card"><BookOpen /><span>Institution</span><strong>Single college</strong></article><article className="stat-card"><Clock3 /><span>Check-in rule</span><strong>10 seconds</strong></article></div>
   {profile.role === "admin" && <><div className="panel"><div className="panel-heading"><div><p className="eyebrow">COLLEGE IDENTITY</p><h2>Permanent college profile</h2><p className="muted">This name and logo are stored in the college database and shown across the portal.</p></div><ShieldCheck /></div><div className="identity-preview"><img src={collegeLogo} alt="College logo preview" /><div><strong>{college}</strong><small>Academic year: {collegeSettings?.academic_year || "Not set"}</small></div></div><form className="form" onSubmit={saveCollegeSettings}><label>College name<input required minLength={2} value={collegeNameDraft} onChange={event => setCollegeNameDraft(event.target.value)} /></label><label>Academic year<input required value={academicYearDraft} onChange={event => setAcademicYearDraft(event.target.value)} placeholder="2026-2027" /></label><label>College logo (PNG, JPG, WEBP or SVG, max 2 MB)<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={event => setLogoFile(event.target.files?.[0] ?? null)} /></label><button className="primary" disabled={busy}>Save college identity</button></form></div><div className="panel"><div className="panel-heading"><div><p className="eyebrow">REGISTRATION</p><h2>Invite students and teachers</h2><p className="muted">Each code can be used once. Share it privately with the intended person.</p></div><KeyRound /></div><div className="inline-form"><label>Account type<select value={inviteRole} onChange={event => setInviteRole(event.target.value as "student" | "teacher")}><option value="student">Student</option><option value="teacher">Teacher</option></select></label><button className="primary" onClick={generateInvite} disabled={busy}>Generate invitation</button></div>{generatedInvite && <div className="code-box"><span>One-time registration code</span><strong>{generatedInvite}</strong><button className="secondary compact" onClick={() => { void navigator.clipboard.writeText(generatedInvite); setNotice({ kind: "success", text: "Invitation copied." }); }}>Copy code</button></div>}</div>
