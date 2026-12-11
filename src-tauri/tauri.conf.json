@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "CampusPulse College",
+  "version": "1.0.0",
+  "identifier": "com.campuspulse.college",
+  "build": {
+    "frontendDist": "https://campuspulse-rayyan-c818.vercel.app"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "CampusPulse College",
+        "width": 1280,
+        "height": 850,
+        "minWidth": 900,
+        "minHeight": 640,
+        "center": true,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "dmg"
+    ],
+    "category": "Education",
+    "shortDescription": "College attendance and student portal",
+    "longDescription": "CampusPulse is a college attendance workspace for administrators, teachers and students.",
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    }
+  }
+}

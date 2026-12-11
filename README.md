@@ -72,3 +72,47 @@ Students see their own attendance history. Teachers see history and monthly summ
 - Automated month-end PDF generation or email delivery is not configured. The monthly register is available in the portal and can be printed or saved as PDF from the browser.
 - This foundation is not a formal security certification. Review Supabase policies and operational controls with the institution before production use.
 - Do not commit student data, credentials, service-role keys or database passwords.
+
+
+## Android and macOS apps
+
+CampusPulse includes lightweight native shells around the same secure, hosted portal. Both apps use the existing Supabase authentication, database and role permissions; there is no second database or separate user account system.
+
+- Android: Capacitor 9. The app loads the production HTTPS portal in an Android WebView.
+- macOS: Tauri 2. The app opens the same HTTPS portal in a native desktop window.
+- PWA: the web portal exposes an installable web-app manifest and branded icon.
+- An internet connection is required. Attendance check-ins remain server-validated; private attendance data is not cached for offline use.
+
+### Build Android APK
+
+Requires Node.js 24, Android Studio and Android SDK. From the repository root:
+
+```bash
+npm install
+npm run android:setup
+npm run android:sync
+```
+
+Open the generated Android project in Android Studio, or build a debug APK:
+
+```bash
+cd android
+./gradlew assembleDebug
+```
+
+The installable debug APK is created at `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+### Build macOS DMG
+
+Requires a Mac, Xcode Command Line Tools, Node.js 24 and Rust:
+
+```bash
+npm install
+npm run desktop:build
+```
+
+The DMG is created under `src-tauri/target/release/bundle/dmg/`. The initial build is unsigned. Distribution outside the Mac App Store requires Apple Developer ID code signing and notarization.
+
+### Build both installers in GitHub Actions
+
+Open GitHub → Actions → **CampusPulse native installers** → Run workflow. Choose `both`, `android` or `macos`. Download the resulting APK/DMG from the workflow run's Artifacts section. The workflow is manual-only to avoid consuming private-repository Actions minutes on every push.
