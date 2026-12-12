@@ -50,7 +50,6 @@ Deno.serve(async req=>{
    const {data:profile}=await service.from("profiles").select("student_id").eq("id",currentUser.id).single();
    const identifiers=[currentUser.email?.toLowerCase(),profile?.student_id?.toUpperCase()].filter(Boolean);
    const {error}=await service.from("passkey_credentials").insert({credential_id:credential.id,user_id:currentUser.id,public_key:b64(credential.publicKey),counter:credential.counter,transports:credential.transports??[],login_identifiers:identifiers,device_type:info.credentialDeviceType,backed_up:info.credentialBackedUp});
-   await service.from("passkey_challenges").delete().eq("id",challenge.id);
    if(error)return json({error:error.code==="23505"?"This passkey is already registered.": "Unable to save this passkey."},400);
    return json({verified:true});
   }
@@ -79,7 +78,6 @@ Deno.serve(async req=>{
    catch{await service.from("passkey_challenges").delete().eq("id",challenge.id);return json({error:"Fingerprint/passkey verification failed."},401);}
    if(!verification.verified){await service.from("passkey_challenges").delete().eq("id",challenge.id);return json({error:"Fingerprint/passkey verification failed."},401);}
    await service.from("passkey_credentials").update({counter:verification.authenticationInfo.newCounter,last_used_at:new Date().toISOString()}).eq("credential_id",stored.credential_id);
-   await service.from("passkey_challenges").delete().eq("id",challenge.id);
    const {data:userData,error:userError}=await service.auth.admin.getUserById(stored.user_id);
    if(userError||!userData.user?.email)return json({error:"Unable to verify the college account."},401);
    const {data:link,error:linkError}=await service.auth.admin.generateLink({type:"magiclink",email:userData.user.email});
