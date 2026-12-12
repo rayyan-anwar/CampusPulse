@@ -19,7 +19,7 @@ In Supabase Dashboard, open **Authentication → Password Security** and enable 
 
 ## Native build pipeline
 
-The GitHub Actions workflow `.github/workflows/native-build.yml` builds:
+The GitHub Actions workflow `.github/workflows/native-builds.yml` builds:
 
 - Windows desktop installer packages.
 - macOS desktop packages.
@@ -27,7 +27,7 @@ The GitHub Actions workflow `.github/workflows/native-build.yml` builds:
 - Android APK.
 - iOS simulator build (not an App Store-signed IPA).
 
-Run it from **GitHub → Actions → CampusPulse native builds → Run workflow**. Artifacts are retained for 14 days. The first run validates whether the current hosted-web frontend configuration is accepted by each Tauri target.
+Run it from **GitHub → Actions → CampusPulse Rust native builds → Run workflow**. Artifacts are retained for 14 days. The first run validates whether the current hosted-web frontend configuration is accepted by each Tauri target.
 
 The desktop and mobile shells currently load the hosted CampusPulse web application. They are not offline-first native clients. iOS distribution to physical devices/App Store requires Apple signing certificates and provisioning profiles. Android production distribution requires a release keystore and signing configuration. Do not put signing keys in source control; use GitHub Actions secrets.
 
