@@ -13,7 +13,7 @@ Deno.serve(async req=>{
  if(req.method!=="POST")return json({error:"POST required"},405);
  try{
   const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const rpID=Deno.env.get("PASSKEY_RP_ID"),origin=Deno.env.get("PASSKEY_ORIGIN");
+  const rpID=Deno.env.get("PASSKEY_RP_ID")??"campuspulse-rayyan-c818.vercel.app",origin=Deno.env.get("PASSKEY_ORIGIN")??"https://campuspulse-rayyan-c818.vercel.app";
   if(!rpID||!origin)return json({error:"Passkey service is not configured. Ask your CampusPulse administrator."},503);
   const service=createClient(url,serviceKey,{auth:{persistSession:false}});
   const body=await req.json(),action=String(body.action??"");
