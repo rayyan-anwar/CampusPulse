@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const allowedOrigin=Deno.env.get("CAMPUSPULSE_APP_ORIGIN")??"https://campuspulse-rayyan-c818.vercel.app";
+const cors={"Access-Control-Allow-Origin":allowedOrigin,"Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{...cors,"Content-Type":"application/json"}});
 const clean=(v:unknown)=>String(v??"").trim();
 const password=()=>{const chars="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";const bytes=crypto.getRandomValues(new Uint8Array(20));return Array.from(bytes,b=>chars[b%chars.length]).join("")+"aA7!";};
@@ -27,8 +28,9 @@ Deno.serve(async req=>{
   rows.forEach((raw:Record<string,unknown>,i:number)=>{
    const item={full_name:clean(raw.full_name??raw.name),roll_number:clean(raw.roll_number??raw.roll_no),father_name:clean(raw.father_name),mother_name:clean(raw.mother_name),parents_mobile:clean(raw.parents_mobile??raw.parent_mobile),address:clean(raw.address),date_of_birth:clean(raw.date_of_birth??raw.dob),admission_date:clean(raw.admission_date)};
    let reason="";
-   if(item.full_name.length<2)reason="Full name is required.";
-   else if(!item.roll_number)reason="Roll number is required.";
+   if(item.full_name.length<2||item.full_name.length>120)reason="Full name must contain 2 to 120 characters.";
+   else if(!item.roll_number||item.roll_number.length>50)reason="Roll number is required and must be at most 50 characters.";
+   else if(item.father_name.length>120||item.mother_name.length>120||item.parents_mobile.length>18||item.address.length>500)reason="One or more profile fields exceed the allowed length.";
    else if(seen.has(item.roll_number.toLowerCase()))reason="Duplicate roll number in this file.";
    else if(item.parents_mobile&&!/^[+\d][\d\s()-]{7,17}$/.test(item.parents_mobile))reason="Parent mobile number format is invalid.";
    else if(!validDate(item.date_of_birth)||!validDate(item.admission_date))reason="Dates must use YYYY-MM-DD.";
@@ -44,7 +46,7 @@ Deno.serve(async req=>{
    let userId:string|undefined;
    try{
     const temp=password(),email="cp-"+crypto.randomUUID()+"@login.campuspulse.invalid";
-    const {data:created,error:createError}=await admin.auth.admin.createUser({email,password:temp,email_confirm:true,user_metadata:{full_name:item.full_name}});
+    const {data:created,error:createError}=await admin.auth.admin.createUser({email,password:temp,email_confirm:true,user_metadata:{full_name:item.full_name},app_metadata:{campuspulse_college_id:profile.college_id,campuspulse_role:"student"}});
     if(createError||!created.user)throw new Error(createError?.message??"Could not create student account.");
     userId=created.user.id;
     const {data:student,error:studentError}=await admin.from("profiles").select("student_id").eq("id",userId).eq("college_id",profile.college_id).single();
