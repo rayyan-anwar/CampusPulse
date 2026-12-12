@@ -1,0 +1,65 @@
+# CampusPulse release and device verification
+
+## Supabase production configuration
+
+The production project has migrations 0026 and 0027 applied. The following Edge Functions are deployed:
+
+- `admin-create-members`: JWT verification enabled.
+- `passkey`: JWT verification disabled so passwordless sign-in can reach the function. Protected operations validate the bearer session in the handler.
+
+The passkey function defaults to the current production hostname. If the app is moved to another domain, set these Edge Function secrets before users register new passkeys:
+
+- `PASSKEY_RP_ID`: hostname only, for example `campuspulse.example.com`.
+- `PASSKEY_ORIGIN`: full HTTPS origin, for example `https://campuspulse.example.com`.
+- `CAMPUSPULSE_APP_ORIGIN`: exact frontend origin for member-management CORS.
+
+## Required Auth dashboard setting
+
+In Supabase Dashboard, open **Authentication → Password Security** and enable **Leaked password protection**. This is an Auth configuration setting and is not controlled by a SQL migration. Re-run the Supabase security advisor after enabling it.
+
+## Native build pipeline
+
+The GitHub Actions workflow `.github/workflows/native-build.yml` builds:
+
+- Windows desktop installer packages.
+- macOS desktop packages.
+- Linux desktop packages.
+- Android APK.
+- iOS simulator build (not an App Store-signed IPA).
+
+Run it from **GitHub → Actions → CampusPulse native builds → Run workflow**. Artifacts are retained for 14 days. The first run validates whether the current hosted-web frontend configuration is accepted by each Tauri target.
+
+The desktop and mobile shells currently load the hosted CampusPulse web application. They are not offline-first native clients. iOS distribution to physical devices/App Store requires Apple signing certificates and provisioning profiles. Android production distribution requires a release keystore and signing configuration. Do not put signing keys in source control; use GitHub Actions secrets.
+
+## Required end-to-end test data
+
+The production database currently has no classes, enrollments or attendance sessions. Do not create fake records in the live college database just to make tests pass.
+
+Create a separate test college/project or explicitly designated test accounts, then verify:
+
+1. Admin creates a class and assigns a teacher.
+2. Admin enrolls a student.
+3. Teacher starts an attendance session.
+4. Student checks in before the 10-second deadline.
+5. Student check-in after expiry is rejected by the server.
+6. Duplicate check-in is rejected.
+7. Monthly register and CSV/PDF export show the correct college identity.
+8. Student profile change request requires authorized review.
+
+## Physical device test matrix
+
+- Android Chrome: create a passkey using device biometrics or screen lock, then sign in with it.
+- Windows: create and use a Windows Hello passkey.
+- macOS/iOS: create and use a Touch ID / Face ID / device passcode passkey.
+- Test password fallback and passkey deletion safeguards.
+- Confirm that the app returns to password sign-in when WebAuthn is unsupported.
+
+## Release gates
+
+- [ ] Leaked password protection enabled.
+- [ ] Dedicated non-production test data created and E2E suite passed.
+- [ ] Native GitHub Actions workflow passes for all targets.
+- [ ] Physical Android, Windows and Apple device tests passed.
+- [ ] npm audit report reviewed and dependency updates tested.
+- [ ] Native signing configured for distribution.
+- [ ] PR reviewed and merged deliberately; production deployment approved separately.
