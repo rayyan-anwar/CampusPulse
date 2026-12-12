@@ -2,10 +2,12 @@
 
 ## Supabase production configuration
 
-The production project has migrations 0026 and 0027 applied. The following Edge Functions are deployed:
+The production project has migrations 0026, 0027 and 0028 applied. The following Edge Functions are deployed:
 
 - `admin-create-members`: JWT verification enabled.
 - `passkey`: JWT verification disabled so passwordless sign-in can reach the function. Protected operations validate the bearer session in the handler.
+- `bulk-import-students`: JWT verification enabled; creates student accounts with trusted college/role metadata.
+- `student-id-login`: JWT verification disabled for the login flow; browser CORS is restricted to the configured app origin.
 
 The passkey function defaults to the current production hostname. If the app is moved to another domain, set these Edge Function secrets before users register new passkeys:
 
@@ -13,7 +15,7 @@ The passkey function defaults to the current production hostname. If the app is 
 - `PASSKEY_ORIGIN`: full HTTPS origin, for example `https://campuspulse.example.com`.
 - `CAMPUSPULSE_APP_ORIGIN`: exact frontend origin for member-management CORS.
 
-## Required Auth dashboard setting
+Migration 0028 also scopes profile visibility and teacher profile-review RPCs to the signed-in user's college, and attendance check-in now requires a student profile in the same college as the class. The production SQL changes were verified against the existing admin and teacher accounts.\n\n## Required Auth dashboard setting
 
 In Supabase Dashboard, open **Authentication → Password Security** and enable **Leaked password protection**. This is an Auth configuration setting and is not controlled by a SQL migration. Re-run the Supabase security advisor after enabling it.
 
