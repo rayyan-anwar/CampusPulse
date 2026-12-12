@@ -451,3 +451,12 @@ h1,h2,h3,.welcome h1,.auth-card h2,.setup-card h1{font-family:Georgia,"Times New
 @media(max-width:360px){.portal-role{display:none}.stat-grid{grid-template-columns:1fr}.portal-mobile-nav{left:6px;right:6px;bottom:6px}}
 @media(prefers-reduced-motion:reduce){.portal-nav-link,.portal-mobile-link,.primary,.secondary{transition:none}}
 @media print{.portal-sidebar,.portal-mobile-nav,.portal-topbar{display:none!important}.dash-wrap{margin:0;padding:0;max-width:none}}
+
+/* Keep the selected accent palette and text scale in sync with Appearance settings. */
+:root[data-accent="emerald"]{--blue:#07856d;--surface-tint:#e7f7f2;--focus:rgba(7,133,109,.18)}
+:root[data-accent="violet"]{--blue:#7652d6;--surface-tint:#f0ebff;--focus:rgba(118,82,214,.18)}
+:root[data-accent="rose"]{--blue:#b94f70;--surface-tint:#faedf1;--focus:rgba(185,79,112,.18)}
+:root[data-accent="custom"]{--blue:var(--user-accent,#315f8c)}
+body{font-size:calc(14px * var(--font-scale,1))}
+@media(min-width:901px){.dash-wrap{max-width:1280px;margin-left:258px;margin-right:auto;padding:34px 42px 70px}}
+@media(max-width:900px){.dash-wrap{margin-left:0}}
