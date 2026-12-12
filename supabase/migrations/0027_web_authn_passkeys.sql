@@ -9,6 +9,8 @@ create table if not exists public.passkey_challenges (
   created_at timestamptz not null default now()
 );
 create index if not exists passkey_challenges_expiry_idx on public.passkey_challenges(expires_at);
+create index if not exists passkey_challenges_auth_limit_idx on public.passkey_challenges(login_identifier,expires_at) where purpose='authentication';
+create index if not exists passkey_challenges_registration_limit_idx on public.passkey_challenges(user_id,expires_at) where purpose='registration';
 create table if not exists public.passkey_credentials (
   credential_id text primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
