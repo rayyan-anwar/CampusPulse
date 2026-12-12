@@ -6,7 +6,7 @@ const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"au
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{...cors,"Content-Type":"application/json"}});
 const b64=(bytes:Uint8Array)=>btoa(String.fromCharCode(...bytes));
 const unb64=(value:string)=>Uint8Array.from(atob(value),c=>c.charCodeAt(0));
-const normalize=(value:string)=>value.trim().startsWith("CP")?value.trim().toUpperCase():value.trim().toLowerCase();
+const normalize=(value:string)=>/^CP/i.test(value.trim())?value.trim().toUpperCase():value.trim().toLowerCase();
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return json({error:"POST required"},405);
@@ -28,7 +28,7 @@ Deno.serve(async req=>{
    const {data:profile,error:profileError}=await service.from("profiles").select("full_name,student_id").eq("id",currentUser.id).single();
    if(profileError||!currentUser.email)return json({error:"Unable to load your college account."},400);
    const {data:existing}=await service.from("passkey_credentials").select("credential_id,transports").eq("user_id",currentUser.id);
-   const options=await generateRegistrationOptions({rpName:"CampusPulse",rpID,userName:currentUser.email,userDisplayName:profile.full_name||currentUser.email,userID:new TextEncoder().encode(currentUser.id),attestationType:"none",authenticatorSelection:{residentKey:"preferred",userVerification:"required"},excludeCredentials:(existing??[]).map(row=>({id:row.credential_id,transports:row.transports}))});
+   const options=await generateRegistrationOptions({rpName:"CampusPulse",rpID,userName:currentUser.email,userDisplayName:profile.full_name||currentUser.email,userID:new TextEncoder().encode(currentUser.id),attestationType:"none",authenticatorSelection:{authenticatorAttachment:"platform",residentKey:"preferred",userVerification:"required"},excludeCredentials:(existing??[]).map(row=>({id:row.credential_id,transports:row.transports}))});
    const {data:challenge,error}=await service.from("passkey_challenges").insert({challenge:options.challenge,user_id:currentUser.id,purpose:"registration"}).select("id").single();
    if(error)return json({error:"Unable to start passkey setup."},500);
    return json({options,challenge_id:challenge.id});
@@ -62,9 +62,11 @@ Deno.serve(async req=>{
    const {data:challenge}=await service.from("passkey_challenges").select("*").eq("id",body.challenge_id).eq("purpose","authentication").gt("expires_at",new Date().toISOString()).maybeSingle();
    if(!challenge)return json({error:"Sign-in request expired. Please try again."},400);
    const {data:stored}=await service.from("passkey_credentials").select("*").eq("credential_id",body.credential?.id).contains("login_identifiers",[challenge.login_identifier]).maybeSingle();
-   if(!stored)return json({error:"This device passkey is not registered for the account."},401);
-   const verification=await verifyAuthenticationResponse({response:body.credential,expectedChallenge:challenge.challenge,expectedOrigin:origin,expectedRPID:rpID,requireUserVerification:true,credential:{id:stored.credential_id,publicKey:unb64(stored.public_key),counter:Number(stored.counter),transports:stored.transports}});
-   if(!verification.verified)return json({error:"Fingerprint/passkey verification failed."},401);
+   if(!stored){await service.from("passkey_challenges").delete().eq("id",challenge.id);return json({error:"This device passkey is not registered for the account."},401);}
+   let verification;
+   try{verification=await verifyAuthenticationResponse({response:body.credential,expectedChallenge:challenge.challenge,expectedOrigin:origin,expectedRPID:rpID,requireUserVerification:true,credential:{id:stored.credential_id,publicKey:unb64(stored.public_key),counter:Number(stored.counter),transports:stored.transports}});}
+   catch{await service.from("passkey_challenges").delete().eq("id",challenge.id);return json({error:"Fingerprint/passkey verification failed."},401);}
+   if(!verification.verified){await service.from("passkey_challenges").delete().eq("id",challenge.id);return json({error:"Fingerprint/passkey verification failed."},401);}
    await service.from("passkey_credentials").update({counter:verification.authenticationInfo.newCounter,last_used_at:new Date().toISOString()}).eq("credential_id",stored.credential_id);
    await service.from("passkey_challenges").delete().eq("id",challenge.id);
    const {data:userData,error:userError}=await service.auth.admin.getUserById(stored.user_id);
