@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, BookOpen, CalendarDays, CheckCircle2, Clock3, GraduationCap, KeyRound, ShieldCheck, Users } from "lucide-react";
+import { Activity, BookOpen, CalendarDays, CheckCircle2, Clock3, Fingerprint, GraduationCap, KeyRound, ShieldCheck, Users } from "lucide-react";
+import { useDevicePasskey } from "@/lib/passkeys";
 import CollegeSessionHeader from "@/components/college-session-header";
 import type { User } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase";
@@ -203,6 +204,34 @@ export default function Home() {
       return;
     }
     await finishSignIn(loginRole);
+  }
+
+  async function signInWithPasskey() {
+    if (!supabase) return;
+    const identifier = email.trim();
+    if (!identifier) {
+      setNotice({ kind: "error", text: "Enter your college email or Student ID first." });
+      return;
+    }
+    setBusy(true); setNotice(null);
+    try {
+      const { data: started, error: startError } = await supabase.functions.invoke("passkey", {
+        body: { action: "start-authentication", identifier }
+      });
+      if (startError || started?.error) throw new Error(started?.error || startError?.message || "Unable to start passkey sign-in.");
+      const credential = await useDevicePasskey(started.options);
+      const { data: verified, error: verifyError } = await supabase.functions.invoke("passkey", {
+        body: { action: "verify-authentication", challenge_id: started.challenge_id, credential }
+      });
+      if (verifyError || verified?.error || !verified?.token_hash) throw new Error(verified?.error || verifyError?.message || "Passkey verification failed.");
+      const { error: sessionError } = await supabase.auth.verifyOtp({ token_hash: verified.token_hash, type: "magiclink" });
+      if (sessionError) throw sessionError;
+      await finishSignIn(loginRole);
+    } catch (error) {
+      setBusy(false);
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Passkey sign-in failed. Use your password instead." });
+      storm();
+    }
   }
 
   async function signUp(event: React.FormEvent) {
@@ -421,6 +450,7 @@ export default function Home() {
             </label>
             <button className="primary auth-submit aurora-submit" disabled={busy}>{busy ? "Please wait…" : "Sign in securely"}</button>
           </form>
+          <button className="secondary passkey-login" type="button" onClick={()=>void signInWithPasskey()} disabled={busy || !email.trim()}><Fingerprint size={18}/>{busy ? "Please wait…" : "Sign in with fingerprint / passkey"}</button>
           <button className="text-button aurora-forgot" type="button" onClick={resetPassword} disabled={busy}>Forgot password?</button>
         </> : <>
           <form onSubmit={signUp} className="form aurora-form signup-form">
