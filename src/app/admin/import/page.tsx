@@ -44,7 +44,7 @@ export default function StudentImportPage() {
     const { readSheet } = await import("read-excel-file/browser");
     const sheetRows = await readSheet(file);
     if(!sheetRows.length){setMessage("No worksheet rows found in this workbook.");return;}
-    const columnHeaders = sheetRows[0].map(value=>String(value??"").trim().toLowerCase().replace(/[\\s-]+/g,"_"));
+    const columnHeaders = sheetRows[0].map(value=>String(value??"").trim().toLowerCase().replace(/[\s-]+/g,"_"));
     normalized = sheetRows.slice(1).map(cells=>Object.fromEntries(columnHeaders.map((header,index)=>{
      const value=cells[index];
      return [header,value instanceof Date?value.toISOString().slice(0,10):String(value??"").trim()];
