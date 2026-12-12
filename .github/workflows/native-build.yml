@@ -1,0 +1,110 @@
+name: CampusPulse native builds
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src-tauri/**"
+      - "src/**"
+      - "public/**"
+      - "package.json"
+      - ".github/workflows/native-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Desktop (\${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            os: windows-latest
+          - platform: macos
+            os: macos-latest
+          - platform: linux
+            os: ubuntu-22.04
+    runs-on: \${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux system dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev libayatana-appindicator3-dev
+      - name: Install dependencies
+        run: npm install
+      - name: Generate native icons
+        run: npm run native:icons
+      - name: Build desktop package
+        run: npm run desktop:build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: campuspulse-desktop-\${{ matrix.platform }}
+          path: src-tauri/target/release/bundle/**
+          if-no-files-found: error
+          retention-days: 14
+
+  android:
+    name: Android APK
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, armv7-linux-androideabi, i686-linux-android, x86_64-linux-android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: Install dependencies
+        run: npm install
+      - name: Generate native icons
+        run: npm run native:icons
+      - name: Initialize Android project
+        run: npm run android:setup
+      - name: Build Android APK
+        run: npm run android:build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: campuspulse-android-apk
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ios-simulator:
+    name: iOS simulator build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+      - name: Install dependencies
+        run: npm install
+      - name: Generate native icons
+        run: npm run native:icons
+      - name: Initialize iOS project
+        run: npm run ios:setup
+      - name: Build iOS simulator app
+        run: npm run ios:build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: campuspulse-ios-simulator
+          path: src-tauri/gen/apple/build/**
+          if-no-files-found: warn
+          retention-days: 14
