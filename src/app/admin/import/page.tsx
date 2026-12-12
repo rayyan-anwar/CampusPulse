@@ -49,6 +49,7 @@ export default function StudentImportPage() {
      const value=cells[index];
      return [header,value instanceof Date?value.toISOString().slice(0,10):String(value??"").trim()];
     }).filter(([header])=>Boolean(header)))).filter(item=>Object.values(item).some(value=>value!==""));
+   }
    setRows(normalized);
    if(!normalized.length)setMessage("No student rows found. Check the first row contains column headers.");
    else setMessage(`${normalized.length} student rows loaded. Review the count and select a class before importing.`);
