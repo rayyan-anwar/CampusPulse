@@ -47,7 +47,7 @@ export default function StudentImportPage() {
     const columnHeaders = sheetRows[0].map(value=>String(value??"").trim().toLowerCase().replace(/[\s-]+/g,"_"));
     normalized = sheetRows.slice(1).map(cells=>Object.fromEntries(columnHeaders.map((header,index)=>{
      const value=cells[index];
-     return [header,value instanceof Date?value.toISOString().slice(0,10):String(value??"").trim()];
+     return [header,value instanceof Date?value.toISOString().slice(0,10):String(value??"").trim()] as const;
     }).filter(([header])=>Boolean(header)))).filter(item=>Object.values(item).some(value=>value!==""));
    }
    setRows(normalized);
