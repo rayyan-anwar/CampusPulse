@@ -6,13 +6,13 @@ CampusPulse uses WebAuthn passkeys. The browser/device performs biometric or PIN
 
 Apply migrations `0026_admin_managed_member_provisioning.sql` and `0027_web_authn_passkeys.sql` in order. Deploy Edge Function `admin-create-members` with JWT verification enabled. Deploy `passkey` with JWT verification disabled because unauthenticated passkey sign-in must reach the handler; the handler independently verifies the user session for registration, listing and deletion.
 
-Set these Edge Function secrets for the production origin:
+The current production hostname is configured as the default in both Edge Functions, so no secrets are required for the default deployment. If the app moves to a custom domain, set these Edge Function secrets before registering new passkeys:
 
 - `PASSKEY_RP_ID=campuspulse-rayyan-c818.vercel.app`
 - `PASSKEY_ORIGIN=https://campuspulse-rayyan-c818.vercel.app`
 - `CAMPUSPULSE_APP_ORIGIN=https://campuspulse-rayyan-c818.vercel.app` (for `admin-create-members`)
 
-The RP ID must be the hostname only, with no scheme or path. Both Edge Functions restrict browser CORS to the configured application origin. The origin must exactly match the browser origin, including HTTPS. If the app moves to a custom domain, update both secrets to that domain before users register passkeys. Preview deployment domains require their own matching configuration and should not be treated as production credentials.
+The RP ID must be the hostname only, with no scheme or path. Both Edge Functions restrict browser CORS to the configured application origin. The origin must exactly match the browser origin, including HTTPS. Preview deployment domains require their own matching configuration and should not be treated as production credentials. Preview deployment domains require their own matching configuration and should not be treated as production credentials.
 
 ## User setup
 
