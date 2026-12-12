@@ -28,6 +28,11 @@ Deno.serve(async req=>{
    if(fullName.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||(role!=="student"&&role!=="teacher")){failed.push({row:i+2,email,reason:"Name, valid email and Student/Teacher role are required."});continue;}
    if(role==="student"&&!roll){failed.push({row:i+2,email,reason:"Student roll number is required."});continue;}
    if(mobile&&!/^[+\d][\d\s()-]{7,17}$/.test(mobile)){failed.push({row:i+2,email,reason:"Parent mobile number format is invalid."});continue;}
+   if(role==="student"){
+    const {data:duplicate,error:duplicateError}=await admin.from("profiles").select("id").eq("college_id",adminProfile.college_id).eq("roll_number",roll).maybeSingle();
+    if(duplicateError){failed.push({row:i+2,email,reason:duplicateError.message});continue;}
+    if(duplicate){failed.push({row:i+2,email,reason:"This roll number already exists in the college."});continue;}
+   }
    const temp=temporaryPassword();
    let createdUserId:string|null=null;
    try{
