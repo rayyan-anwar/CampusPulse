@@ -2,11 +2,11 @@
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
 import {useEffect,useMemo,useState} from "react";
-import {Activity,BookOpen,CalendarDays,ClipboardList,GraduationCap,LogOut,ShieldCheck,Upload,Users,Building2,CalendarCheck,History,BarChart3,Palette} from "lucide-react";
+import {Activity,BookOpen,CalendarDays,ClipboardList,GraduationCap,LogOut,ShieldCheck,Upload,Users,Building2,CalendarCheck,History,BarChart3,Palette,KeyRound} from "lucide-react";
 import {getSupabase} from "@/lib/supabase";
 type Role="admin"|"teacher"|"student";type Brand={name:string;logo:string};
 const links={
-admin:[["/","Overview",Activity],["/attendance","Attendance",CalendarCheck],["/attendance/history","Attendance history",History],["/reports","Reports",BarChart3],["/holidays","Holidays",CalendarDays],["/timetable","Timetable",CalendarDays],["/admin/members","Teachers & students",Users],["/admin/academics","Classes & enrolment",BookOpen],["/admin/students","Student records",GraduationCap],["/admin/courses","Courses",BookOpen],["/admin/import","Student import",Upload],["/profile-requests","Profile requests",ClipboardList],["/admin/college-settings","College settings",Building2],["/settings/appearance","Appearance",Palette]],
+admin:[["/","Overview",Activity],["/attendance","Attendance",CalendarCheck],["/attendance/history","Attendance history",History],["/reports","Reports",BarChart3],["/holidays","Holidays",CalendarDays],["/timetable","Timetable",CalendarDays],["/admin/members","Teachers & students",Users],["/admin/academics","Classes & enrolment",BookOpen],["/admin/students","Student records",GraduationCap],["/admin/courses","Courses",BookOpen],["/admin/import","Student import",Upload],["/profile-requests","Profile requests",ClipboardList],["/admin/college-settings","College settings",Building2],["/settings/appearance","Appearance",Palette],["/settings/security","Security & passkeys",KeyRound]],
 teacher:[["/","Overview",Activity],["/attendance","Attendance",CalendarCheck],["/attendance/history","Attendance history",History],["/reports","Reports",BarChart3],["/holidays","Holidays",CalendarDays],["/timetable","Timetable",CalendarDays],["/profile-requests","Profile approvals",ClipboardList],["/settings/appearance","Appearance",Palette]],
 student:[["/","Overview",Activity],["/attendance","Attendance",CalendarCheck],["/attendance/history","My attendance",History],["/timetable","Timetable",CalendarDays],["/student/profile","My profile",GraduationCap],["/profile-requests","Profile updates",ClipboardList],["/settings/appearance","Appearance",Palette]]
 } as const;
