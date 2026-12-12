@@ -111,8 +111,6 @@ export default function Home() {
     else setPeople((peopleData ?? []) as Person[]);
   }, [supabase, profile]);
 
-  useEffect(() => { if (profile) void loadCampusData(); }, [profile, loadCampusData]);
-
   const loadHistory = useCallback(async () => {
     if (!supabase) return;
     await supabase.rpc("close_expired_sessions");
@@ -120,8 +118,6 @@ export default function Home() {
     if (error) { setNotice({ kind: "error", text: error.message }); return; }
     setHistory((data ?? []) as HistoryRow[]);
   }, [supabase]);
-
-  useEffect(() => { if (profile) void loadHistory(); }, [profile, loadHistory]);
 
   function storm() {
     setStormActive(true);
@@ -314,12 +310,6 @@ export default function Home() {
     if (registerError) setNotice({ kind: "error", text: registerError.message });
     else setRegisterRows((registerData ?? []) as RegisterRow[]);
   }, [supabase, reportMonth]);
-
-  useEffect(() => {
-    if (profile && (profile.role === "admin" || profile.role === "teacher")) {
-      void loadMonthlyReport();
-    }
-  }, [profile?.role, reportMonth, loadMonthlyReport]);
 
   async function saveCollegeSettings(event: React.FormEvent) {
     event.preventDefault();
