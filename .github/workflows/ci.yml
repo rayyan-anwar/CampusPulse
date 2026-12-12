@@ -22,7 +22,9 @@ jobs:
         if: always()
         with:
           name: npm-audit-report
-          path: npm-audit.json
+          path: |
+            npm-audit.json
+            package-lock.json
           retention-days: 14
       - name: Type check
         run: npm run typecheck
