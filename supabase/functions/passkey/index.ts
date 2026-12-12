@@ -84,8 +84,12 @@ Deno.serve(async req=>{
   }
   if(action==="delete"){
    if(!currentUser)return json({error:"Sign in required."},401);
-   const {error}=await service.from("passkey_credentials").delete().eq("credential_id",String(body.credential_id??"")).eq("user_id",currentUser.id);
+   const {count,error:countError}=await service.from("passkey_credentials").select("credential_id",{count:"exact",head:true}).eq("user_id",currentUser.id);
+   if(countError)return json({error:"Unable to verify registered devices."},500);
+   if((count??0)<=1)return json({error:"Add another passkey or keep password recovery enabled before removing this device."},409);
+   const {data:deleted,error}=await service.from("passkey_credentials").delete().eq("credential_id",String(body.credential_id??"")).eq("user_id",currentUser.id).select("credential_id").maybeSingle();
    if(error)return json({error:"Unable to remove this passkey."},500);
+   if(!deleted)return json({error:"Passkey not found for this account."},404);
    return json({deleted:true});
   }
   return json({error:"Unsupported passkey action."},400);
