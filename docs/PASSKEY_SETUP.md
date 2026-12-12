@@ -4,7 +4,7 @@ CampusPulse uses WebAuthn passkeys. The browser/device performs biometric or PIN
 
 ## Supabase configuration
 
-Apply migrations `0026_admin_managed_member_provisioning.sql` and `0027_web_authn_passkeys.sql` in order. Deploy Edge Functions `admin-create-members` and `passkey`.
+Apply migrations `0026_admin_managed_member_provisioning.sql` and `0027_web_authn_passkeys.sql` in order. Deploy Edge Function `admin-create-members` with JWT verification enabled. Deploy `passkey` with JWT verification disabled because unauthenticated passkey sign-in must reach the handler; the handler independently verifies the user session for registration, listing and deletion.
 
 Set these Edge Function secrets for the production origin:
 
