@@ -13,7 +13,7 @@ begin
   v_managed_role := new.raw_app_meta_data->>'campuspulse_role';
 
   if v_managed_college is not null or v_managed_role is not null then
-    if v_managed_college is null or v_managed_role not in ('student','teacher') then
+    if v_managed_college is null or coalesce(v_managed_role,'') not in ('student','teacher') then
       raise exception 'Invalid administrator-provisioned account metadata';
     end if;
     select id into v_college from public.college_settings where id = v_managed_college::uuid;
