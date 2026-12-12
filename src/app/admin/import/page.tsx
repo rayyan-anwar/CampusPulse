@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import ExcelJS from "exceljs";
 import { getSupabase } from "@/lib/supabase";
+import CollegeSessionHeader from "@/components/college-session-header";
 
 function parseCsv(text:string):Record<string,string>[] {
  const rows:string[][]=[];let row:string[]=[],field="",quoted=false;
@@ -41,6 +41,7 @@ export default function StudentImportPage() {
    let normalized:Record<string,string>[]=[];
    if(file.name.toLowerCase().endsWith(".csv")) normalized=parseCsv(await file.text());
    else {
+    const { default: ExcelJS } = await import("exceljs");
     const workbook=new ExcelJS.Workbook();
     await workbook.xlsx.load(await file.arrayBuffer());
     const sheet=workbook.worksheets[0];
@@ -60,6 +61,7 @@ export default function StudentImportPage() {
   } catch { setMessage("Could not read this file. Upload a valid .xlsx or .csv workbook."); }
  }
  async function downloadTemplate() {
+  const { default: ExcelJS } = await import("exceljs");
   const workbook=new ExcelJS.Workbook();
   const sheet=workbook.addWorksheet("Students");
   sheet.addRow(headers);
@@ -90,5 +92,5 @@ export default function StudentImportPage() {
  }
  if(!supabase)return <main className="dashboard"><section className="panel">Supabase is not configured.</section></main>;
  if(role!=="admin")return <main className="dashboard"><section className="panel"><h1>Student bulk import</h1><p>{message||"Administrator access required."}</p><Link className="secondary" href="/">Back to portal</Link></section></main>;
- return <main className="dashboard"><header className="topbar"><Link className="brand" href="/">CampusPulse · Admin</Link><Link className="secondary" href="/">Dashboard</Link></header><div className="dash-wrap"><section className="panel"><p className="eyebrow">BULK ADMISSION</p><h1>Import students from Excel</h1><p className="muted">Upload an Excel workbook. The first worksheet is used. One student account and unique Student ID are created for each valid row.</p><button className="secondary" onClick={downloadTemplate}>Download Excel template</button><label className="form">Excel / CSV file<input type="file" accept=".xlsx,.csv" onChange={e=>{const f=e.target.files?.[0];if(f)void readFile(f);}} /></label><label className="form">Enroll all imported students into<select value={classId} onChange={e=>setClassId(e.target.value)}><option value="">Do not enroll automatically</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name}{c.section?" · "+c.section:""} · {c.subject}</option>)}</select></label>{message&&<p className="muted">{message}</p>}{rows.length>0&&<><h2>Preview · {rows.length} rows</h2><div className="table-wrap"><table className="register-table"><thead><tr><th>Name</th><th>Roll no.</th><th>Father</th><th>Mother</th><th>Parent mobile</th></tr></thead><tbody>{rows.slice(0,8).map((r,i)=><tr key={i}><td>{r.full_name||r.name}</td><td>{r.roll_number||r.roll_no}</td><td>{r.father_name}</td><td>{r.mother_name}</td><td>{r.parents_mobile||r.parent_mobile}</td></tr>)}</tbody></table></div><p className="tiny">Showing first 8 rows. Supported columns: {headers.join(", ")}. Date values should use YYYY-MM-DD.</p><button className="primary" disabled={busy} onClick={()=>void importStudents()}>{busy?"Importing…":`Import ${rows.length} students`}</button></>}{result?.imported?.length? <><h2>Student login credentials</h2><p className="muted">Download this file now and share each student's ID and temporary password privately. The temporary passwords are shown only once.</p><button className="primary" onClick={downloadCredentials}>Download login credentials CSV</button></>:null}{result?.failed?.length?<div className="register">{result.failed.map((f,i)=><div key={i}><span>Row {f.row} · {f.full_name||"Student"}</span><b>{f.reason}</b></div>)}</div>:null}</section></div></main>;
+ return <main className="dashboard"><CollegeSessionHeader /><div className="dash-wrap"><section className="panel"><p className="eyebrow">BULK ADMISSION</p><h1>Import students from Excel</h1><p className="muted">Upload an Excel workbook. The first worksheet is used. One student account and unique Student ID are created for each valid row.</p><button className="secondary" onClick={downloadTemplate}>Download Excel template</button><label className="form">Excel / CSV file<input type="file" accept=".xlsx,.csv" onChange={e=>{const f=e.target.files?.[0];if(f)void readFile(f);}} /></label><label className="form">Enroll all imported students into<select value={classId} onChange={e=>setClassId(e.target.value)}><option value="">Do not enroll automatically</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name}{c.section?" · "+c.section:""} · {c.subject}</option>)}</select></label>{message&&<p className="muted">{message}</p>}{rows.length>0&&<><h2>Preview · {rows.length} rows</h2><div className="table-wrap"><table className="register-table"><thead><tr><th>Name</th><th>Roll no.</th><th>Father</th><th>Mother</th><th>Parent mobile</th></tr></thead><tbody>{rows.slice(0,8).map((r,i)=><tr key={i}><td>{r.full_name||r.name}</td><td>{r.roll_number||r.roll_no}</td><td>{r.father_name}</td><td>{r.mother_name}</td><td>{r.parents_mobile||r.parent_mobile}</td></tr>)}</tbody></table></div><p className="tiny">Showing first 8 rows. Supported columns: {headers.join(", ")}. Date values should use YYYY-MM-DD.</p><button className="primary" disabled={busy} onClick={()=>void importStudents()}>{busy?"Importing…":`Import ${rows.length} students`}</button></>}{result?.imported?.length? <><h2>Student login credentials</h2><p className="muted">Download this file now and share each student's ID and temporary password privately. The temporary passwords are shown only once.</p><button className="primary" onClick={downloadCredentials}>Download login credentials CSV</button></>:null}{result?.failed?.length?<div className="register">{result.failed.map((f,i)=><div key={i}><span>Row {f.row} · {f.full_name||"Student"}</span><b>{f.reason}</b></div>)}</div>:null}</section></div></main>;
 }
