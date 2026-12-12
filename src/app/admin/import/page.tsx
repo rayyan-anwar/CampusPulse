@@ -50,6 +50,7 @@ export default function StudentImportPage() {
      return [header,value instanceof Date?value.toISOString().slice(0,10):String(value??"").trim()] as const;
     }).filter(([header])=>Boolean(header)))).filter(item=>Object.values(item).some(value=>value!==""));
    }
+   if(normalized.length>200){setMessage("Maximum 200 students per import. Split the workbook into smaller batches.");return;}
    setRows(normalized);
    if(!normalized.length)setMessage("No student rows found. Check the first row contains column headers.");
    else setMessage(`${normalized.length} student rows loaded. Review the count and select a class before importing.`);
