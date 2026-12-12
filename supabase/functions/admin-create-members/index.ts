@@ -26,7 +26,8 @@ Deno.serve(async req=>{
    const raw=rows[i] as Record<string,unknown>;
    const fullName=clean(raw.full_name??raw.name),email=clean(raw.email).toLowerCase(),role=clean(raw.role??body.default_role).toLowerCase();
    const roll=clean(raw.roll_number??raw.roll_no),father=clean(raw.father_name),mother=clean(raw.mother_name),mobile=clean(raw.parents_mobile??raw.parent_mobile),address=clean(raw.address);
-   if(fullName.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||(role!=="student"&&role!=="teacher")){failed.push({row:i+2,email,reason:"Name, valid email and Student/Teacher role are required."});continue;}
+   if(fullName.length<2||fullName.length>120||email.length>254||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||(role!=="student"&&role!=="teacher")){failed.push({row:i+2,email,reason:"Name (2–120 characters), valid email and Student/Teacher role are required."});continue;}
+   if(roll.length>50||father.length>120||mother.length>120||mobile.length>18||address.length>500){failed.push({row:i+2,email,reason:"One or more profile fields exceed the allowed length."});continue;}
    if(role==="student"&&!roll){failed.push({row:i+2,email,reason:"Student roll number is required."});continue;}
    if(mobile&&!/^[+\d][\d\s()-]{7,17}$/.test(mobile)){failed.push({row:i+2,email,reason:"Parent mobile number format is invalid."});continue;}
    if(role==="student"){
