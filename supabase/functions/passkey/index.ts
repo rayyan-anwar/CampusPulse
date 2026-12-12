@@ -2,7 +2,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } from "npm:@simplewebauthn/server@13.2.2";
 
-const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const allowedOrigin=Deno.env.get("PASSKEY_ORIGIN")??"https://campuspulse-rayyan-c818.vercel.app";
+const cors={"Access-Control-Allow-Origin":allowedOrigin,"Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{...cors,"Content-Type":"application/json"}});
 const b64=(bytes:Uint8Array)=>btoa(String.fromCharCode(...bytes));
 const unb64=(value:string)=>Uint8Array.from(atob(value),c=>c.charCodeAt(0));
@@ -25,6 +26,11 @@ Deno.serve(async req=>{
   }
   if(action==="start-registration"){
    if(!currentUser)return json({error:"Sign in with your password before enabling a passkey."},401);
+   const now=new Date().toISOString();
+   await service.from("passkey_challenges").delete().lt("expires_at",now);
+   const {count:activeChallenges,error:limitError}=await service.from("passkey_challenges").select("id",{count:"exact",head:true}).eq("user_id",currentUser.id).eq("purpose","registration").gt("expires_at",now);
+   if(limitError)return json({error:"Unable to start passkey setup."},500);
+   if((activeChallenges??0)>=5)return json({error:"Too many setup attempts. Wait five minutes and try again."},429);
    const {data:profile,error:profileError}=await service.from("profiles").select("full_name,student_id").eq("id",currentUser.id).single();
    if(profileError||!currentUser.email)return json({error:"Unable to load your college account."},400);
    const {data:existing}=await service.from("passkey_credentials").select("credential_id,transports").eq("user_id",currentUser.id);
@@ -35,8 +41,8 @@ Deno.serve(async req=>{
   }
   if(action==="verify-registration"){
    if(!currentUser)return json({error:"Sign in again to finish passkey setup."},401);
-   const {data:challenge}=await service.from("passkey_challenges").select("*").eq("id",body.challenge_id).eq("user_id",currentUser.id).eq("purpose","registration").gt("expires_at",new Date().toISOString()).maybeSingle();
-   if(!challenge)return json({error:"Passkey setup expired. Please try again."},400);
+   const {data:challenge}=await service.from("passkey_challenges").delete().eq("id",body.challenge_id).eq("user_id",currentUser.id).eq("purpose","registration").gt("expires_at",new Date().toISOString()).select("*").maybeSingle();
+   if(!challenge)return json({error:"Passkey setup expired or already used. Please try again."},400);
    const verification=await verifyRegistrationResponse({response:body.credential,expectedChallenge:challenge.challenge,expectedOrigin:origin,expectedRPID:rpID,requireUserVerification:true});
    if(!verification.verified||!verification.registrationInfo)return json({error:"Device verification failed."},400);
    const info=verification.registrationInfo;
@@ -51,16 +57,21 @@ Deno.serve(async req=>{
   if(action==="start-authentication"){
    const identifier=normalize(String(body.identifier??""));
    if(!identifier||identifier.length>254)return json({error:"Enter your college email or Student ID first."},400);
+   const now=new Date().toISOString();
+   await service.from("passkey_challenges").delete().lt("expires_at",now);
+   const {count:activeChallenges,error:limitError}=await service.from("passkey_challenges").select("id",{count:"exact",head:true}).eq("purpose","authentication").eq("login_identifier",identifier).gt("expires_at",now);
+   if(limitError)return json({error:"Unable to start secure sign-in."},500);
+   if((activeChallenges??0)>=5)return json({error:"Too many sign-in attempts. Wait five minutes and try again."},429);
    const {data:credentials}=await service.from("passkey_credentials").select("credential_id,transports").contains("login_identifiers",[identifier]).limit(10);
-   if(!credentials?.length)return json({error:"No passkey is registered for this account on this college portal."},404);
+   if(!credentials?.length)return json({error:"Unable to sign in with that identifier. Use your password or check the account details."},401);
    const options=await generateAuthenticationOptions({rpID,userVerification:"required",allowCredentials:credentials.map(row=>({id:row.credential_id,transports:row.transports}))});
    const {data:challenge,error}=await service.from("passkey_challenges").insert({challenge:options.challenge,login_identifier:identifier,purpose:"authentication"}).select("id").single();
    if(error)return json({error:"Unable to start fingerprint sign-in."},500);
    return json({options,challenge_id:challenge.id});
   }
   if(action==="verify-authentication"){
-   const {data:challenge}=await service.from("passkey_challenges").select("*").eq("id",body.challenge_id).eq("purpose","authentication").gt("expires_at",new Date().toISOString()).maybeSingle();
-   if(!challenge)return json({error:"Sign-in request expired. Please try again."},400);
+   const {data:challenge}=await service.from("passkey_challenges").delete().eq("id",body.challenge_id).eq("purpose","authentication").gt("expires_at",new Date().toISOString()).select("*").maybeSingle();
+   if(!challenge)return json({error:"Sign-in request expired or already used. Please try again."},400);
    const {data:stored}=await service.from("passkey_credentials").select("*").eq("credential_id",body.credential?.id).contains("login_identifiers",[challenge.login_identifier]).maybeSingle();
    if(!stored){await service.from("passkey_challenges").delete().eq("id",challenge.id);return json({error:"This device passkey is not registered for the account."},401);}
    let verification;
