@@ -29,10 +29,11 @@ Deno.serve(async req=>{
    if(role==="student"&&!roll){failed.push({row:i+2,email,reason:"Student roll number is required."});continue;}
    if(mobile&&!/^[+\d][\d\s()-]{7,17}$/.test(mobile)){failed.push({row:i+2,email,reason:"Parent mobile number format is invalid."});continue;}
    const temp=temporaryPassword();
+   let createdUserId:string|null=null;
    try{
     const {data:userData,error:createError}=await admin.auth.admin.createUser({email,password:temp,email_confirm:true,user_metadata:{full_name:fullName},app_metadata:{campuspulse_college_id:adminProfile.college_id,campuspulse_role:role}});
     if(createError||!userData.user)throw new Error(createError?.message??"Account creation failed.");
-    const id=userData.user.id;
+    const id=userData.user.id;createdUserId=id;
     const {data:profile,error:readError}=await admin.from("profiles").select("student_id,college_id,role").eq("id",id).single();
     if(readError||profile?.college_id!==adminProfile.college_id||profile?.role!==role)throw new Error(readError?.message??"Account was not assigned to the correct college and role.");
     if(role==="student"){
@@ -43,7 +44,7 @@ Deno.serve(async req=>{
     }
     await admin.from("audit_log").insert({actor_id:adminProfile.id,action:"member_account_created",entity_id:id,details:{role,email,source:"admin_member_manager"}});
     created.push({full_name:fullName,email,role,student_id:profile.student_id??null,temporary_password:temp});
-   }catch(error){failed.push({row:i+2,email,reason:error instanceof Error?error.message:"Account creation failed."});}
+   }catch(error){if(createdUserId)await admin.auth.admin.deleteUser(createdUserId);failed.push({row:i+2,email,reason:error instanceof Error?error.message:"Account creation failed."});}
   }
   return json({created,failed,created_count:created.length,failed_count:failed.length});
  }catch(error){return json({error:error instanceof Error?error.message:"Unexpected account provisioning error."},500);}
