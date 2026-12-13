@@ -49,7 +49,8 @@ Deno.serve(async req=>{
       const {error:detailError}=await admin.from("student_private_details").upsert({student_id:id,father_name:father||null,mother_name:mother||null,parents_mobile:mobile||null,address:address||null},{onConflict:"student_id"});
       if(detailError)throw new Error(detailError.message);
     }
-    await admin.from("audit_log").insert({actor_id:adminProfile.id,action:"member_account_created",entity_id:id,details:{role,email,source:"admin_member_manager"}});
+    const {error:auditError}=await admin.from("audit_log").insert({actor_id:adminProfile.id,action:"member_account_created",entity_id:id,details:{role,email,source:"admin_member_manager"}});
+    if(auditError)throw new Error("Account audit record could not be saved: "+auditError.message);
     created.push({full_name:fullName,email,role,student_id:profile.student_id??null,temporary_password:temp});
    }catch(error){if(createdUserId)await admin.auth.admin.deleteUser(createdUserId);failed.push({row:i+2,email,reason:error instanceof Error?error.message:"Account creation failed."});}
   }
