@@ -2,7 +2,7 @@
 
 ## Supabase production configuration
 
-The production project has migrations 0026, 0027, 0028 and 0029 applied. The following Edge Functions are deployed:
+The production project has migrations 0026, 0027, 0028, 0029 and 0030 applied. The following Edge Functions are deployed:
 
 - `admin-create-members`: JWT verification enabled.
 - `passkey`: JWT verification disabled so passwordless sign-in can reach the function. Protected operations validate the bearer session in the handler.
@@ -15,9 +15,9 @@ The passkey function defaults to the current production hostname. If the app is 
 - `PASSKEY_ORIGIN`: full HTTPS origin, for example `https://campuspulse.example.com`.
 - `CAMPUSPULSE_APP_ORIGIN`: exact frontend origin for member-management CORS.
 
-Migration 0028 scopes profile visibility and teacher profile-review RPCs to the signed-in user's college, and attendance check-in requires a student profile in the same college as the class. Migration 0029 removes client EXECUTE access to the unused expired-session maintenance RPC. The production SQL changes were verified against the existing admin and teacher accounts.\n\n## Required Auth dashboard setting
+Migration 0028 scopes profile visibility and teacher profile-review RPCs to the signed-in user's college, and attendance check-in requires a student profile in the same college as the class. Migration 0029 removes client EXECUTE access to the unused expired-session maintenance RPC. Migration 0030 makes last-passkey deletion atomic under a per-account row lock, restricts that RPC to service_role, prevents the admin member editor from changing other administrator accounts, and aligns the database attendance deadline boundary with the client. The production SQL changes were verified against the existing admin and teacher accounts.\n\n## Required Auth dashboard setting
 
-In Supabase Dashboard, open **Authentication → Password Security** and enable **Leaked password protection**. This is an Auth configuration setting and is not controlled by a SQL migration. Re-run the Supabase security advisor after enabling it. The remaining 24 SECURITY DEFINER RPC warnings are app-facing operations with in-function user/role/ownership checks; the unneeded expired-session maintenance RPC is now service-role only. Passkey and bootstrap tables intentionally have no user-facing RLS policies because Edge Functions/service role own their access.
+In Supabase Dashboard, open **Authentication → Password Security** and enable **Leaked password protection**. This is an Auth configuration setting and is not controlled by a SQL migration. Re-run the Supabase security advisor after enabling it. The remaining 24 SECURITY DEFINER RPC warnings are app-facing operations with in-function user/role/ownership checks. They are not cleared by this note: complete adversarial testing against separate admin, teacher, student and second-college fixtures before production release. Passkey and bootstrap tables intentionally have no user-facing RLS policies because Edge Functions/service role own their access.
 
 ## Native build pipeline
 
