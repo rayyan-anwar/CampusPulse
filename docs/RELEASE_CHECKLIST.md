@@ -15,21 +15,21 @@ The passkey function defaults to the current production hostname. If the app is 
 - `PASSKEY_ORIGIN`: full HTTPS origin, for example `https://campuspulse.example.com`.
 - `CAMPUSPULSE_APP_ORIGIN`: exact frontend origin for member-management CORS.
 
-Migration 0028 scopes profile visibility and teacher profile-review RPCs to the signed-in user's college, and attendance check-in requires a student profile in the same college as the class. Migration 0029 removes client EXECUTE access to the unused expired-session maintenance RPC. Migration 0030 makes last-passkey deletion atomic under a per-account row lock, restricts that RPC to service_role, prevents the admin member editor from changing other administrator accounts, and aligns the database attendance deadline boundary with the client. The production SQL changes were verified against the existing admin and teacher accounts.\n\n## Required Auth dashboard setting
+Migration 0028 scopes profile visibility and teacher profile-review RPCs to the signed-in user's college, and attendance check-in requires a student profile in the same college as the class. Migration 0029 removes client EXECUTE access to the unused expired-session maintenance RPC. Migration 0030 makes last-passkey deletion atomic under a per-account row lock, restricts that RPC to service_role, prevents the admin member editor from changing other administrator accounts, and aligns the database attendance deadline boundary with the client. The production SQL changes were verified against the existing admin and teacher accounts.
+
+## Required Auth dashboard setting
 
 In Supabase Dashboard, open **Authentication → Password Security** and enable **Leaked password protection**. This is an Auth configuration setting and is not controlled by a SQL migration. Re-run the Supabase security advisor after enabling it. The remaining 24 SECURITY DEFINER RPC warnings are app-facing operations with in-function user/role/ownership checks. They are not cleared by this note: complete adversarial testing against separate admin, teacher, student and second-college fixtures before production release. Passkey and bootstrap tables intentionally have no user-facing RLS policies because Edge Functions/service role own their access.
 
 ## Native build pipeline
 
-The GitHub Actions workflow `.github/workflows/native-builds.yml` builds:
+The latest native build workflow for commit `3f59415cbf385e1919ceb20d6efc1302657c0697` passed all five jobs: Windows, macOS, Linux, Android APK and iOS Simulator. This is an unsigned build validation; the iOS output is not an App Store-signed IPA.
 
-- Windows desktop installer packages.
-- macOS desktop packages.
-- Linux desktop packages.
-- Android APK.
-- iOS simulator build (not an App Store-signed IPA).
+- [GitHub Actions native build run](https://github.com/rayyan-anwar/CampusPulse/actions/runs/49110379815)
+- [Android APK artifact](https://github.com/rayyan-anwar/CampusPulse/actions/runs/49110379815)
+- [Windows, macOS, Linux and iOS Simulator artifacts](https://github.com/rayyan-anwar/CampusPulse/actions/runs/49110379815)
 
-Run it from **GitHub → Actions → CampusPulse Rust native builds → Run workflow**. Artifacts are retained for 14 days. The first run validates whether the current hosted-web frontend configuration is accepted by each Tauri target.
+Artifacts are retained temporarily (through 27 December 2026 for this run). Download them from the workflow run's **Artifacts** section.
 
 The desktop and mobile shells currently load the hosted CampusPulse web application. They are not offline-first native clients. iOS distribution to physical devices/App Store requires Apple signing certificates and provisioning profiles. Android production distribution requires a release keystore and signing configuration. Do not put signing keys in source control; use GitHub Actions secrets.
 
@@ -60,7 +60,7 @@ Create a separate test college/project or explicitly designated test accounts, t
 
 - [ ] Leaked password protection enabled.
 - [ ] Dedicated non-production test data created and E2E suite passed.
-- [ ] Native GitHub Actions workflow passes for all targets.
+- [x] Native GitHub Actions workflow passes for all five targets on commit `3f59415cbf385e1919ceb20d6efc1302657c0697`.
 - [ ] Physical Android, Windows and Apple device tests passed.
 - [ ] npm audit report reviewed and dependency updates tested.
 - [ ] Native signing configured for distribution.
