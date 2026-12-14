@@ -29,6 +29,17 @@ jobs:
         run: supabase init --force
       - name: Start isolated local Supabase stack
         run: supabase start -x studio,edge-runtime,logflare,vector,imgproxy
+      - name: Normalize legacy duplicate migration prefixes for local CLI
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          migrations = sorted(Path('supabase/migrations').glob('*.sql'))
+          for version, path in enumerate(migrations, start=1):
+              suffix = path.name.split('_', 1)[1]
+              target = path.with_name(f'{version:04d}_{suffix}')
+              if path != target:
+                  path.rename(target)
+          PY
       - name: Apply every migration to a clean local database
         run: supabase db reset
       - name: Run database security invariant tests
