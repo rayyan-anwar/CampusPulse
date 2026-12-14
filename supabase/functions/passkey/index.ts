@@ -7,7 +7,7 @@ const isAllowedOrigin=(value:string)=>{
   const parsed=new URL(value),host=parsed.hostname;
   const configured=(Deno.env.get("PASSKEY_ALLOWED_ORIGINS")??"").split(",").map(item=>item.trim()).filter(Boolean);
   const explicitlyAllowed=configured.includes(value);
-  const campusPreview=host==="campuspulse-rayyan-c818.vercel.app"||/^campuspulse-[a-z0-9-]+-rayyan-c818\\.vercel\\.app$/.test(host);
+  const campusPreview=host==="campuspulse-rayyan-c818.vercel.app"||/^campuspulse-[a-z0-9-]+-rayyan-c818\.vercel\.app$/.test(host);
   const local=host==="localhost"||host==="127.0.0.1";
   return (parsed.protocol==="https:"&&(campusPreview||explicitlyAllowed))||(local&&parsed.protocol==="http:");
  }catch{return false;}
