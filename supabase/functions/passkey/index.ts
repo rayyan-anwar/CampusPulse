@@ -2,19 +2,30 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } from "npm:@simplewebauthn/server@13.2.2";
 
-const allowedOrigin=Deno.env.get("PASSKEY_ORIGIN")??"https://campuspulse-rayyan-c818.vercel.app";
-const cors={"Access-Control-Allow-Origin":allowedOrigin,"Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
-const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{...cors,"Content-Type":"application/json"}});
+const isAllowedOrigin=(value:string)=>{
+ try{
+  const parsed=new URL(value),host=parsed.hostname;
+  const configured=(Deno.env.get("PASSKEY_ALLOWED_ORIGINS")??"").split(",").map(item=>item.trim()).filter(Boolean);
+  const explicitlyAllowed=configured.includes(value);
+  const campusPreview=host==="campuspulse-rayyan-c818.vercel.app"||/^campuspulse-[a-z0-9-]+-rayyan-c818\\.vercel\\.app$/.test(host);
+  const local=host==="localhost"||host==="127.0.0.1";
+  return (parsed.protocol==="https:"&&(campusPreview||explicitlyAllowed))||(local&&parsed.protocol==="http:");
+ }catch{return false;}
+};
 const b64=(bytes:Uint8Array)=>btoa(String.fromCharCode(...bytes));
 const unb64=(value:string)=>Uint8Array.from(atob(value),c=>c.charCodeAt(0));
 const normalize=(value:string)=>/^CP/i.test(value.trim())?value.trim().toUpperCase():value.trim().toLowerCase();
 Deno.serve(async req=>{
- if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ const requestOrigin=req.headers.get("Origin")??"";
+ const allowed=isAllowedOrigin(requestOrigin);
+ const cors=allowed?{"Access-Control-Allow-Origin":requestOrigin,"Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"}:{};
+ const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{...cors,"Content-Type":"application/json"}});
+ if(req.method==="OPTIONS")return new Response(allowed?"ok":"Origin not allowed",{status:allowed?200:403,headers:cors});
+ if(!allowed)return new Response(JSON.stringify({error:"This CampusPulse domain is not authorized for passkey access."}),{status:403,headers:{"Content-Type":"application/json"}});
  if(req.method!=="POST")return json({error:"POST required"},405);
  try{
   const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const rpID=Deno.env.get("PASSKEY_RP_ID")??"campuspulse-rayyan-c818.vercel.app",origin=Deno.env.get("PASSKEY_ORIGIN")??"https://campuspulse-rayyan-c818.vercel.app";
-  if(!rpID||!origin)return json({error:"Passkey service is not configured. Ask your CampusPulse administrator."},503);
+  const origin=requestOrigin,rpID=new URL(requestOrigin).hostname;
   const service=createClient(url,serviceKey,{auth:{persistSession:false}});
   const body=await req.json(),action=String(body.action??"");
   const authorization=req.headers.get("Authorization")??"";
