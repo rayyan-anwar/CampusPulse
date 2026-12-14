@@ -40,13 +40,19 @@ This matrix is intended for a dedicated non-production Supabase project with syn
 - Provision a test student/teacher; verify trusted college and role metadata; force an injected audit insert failure in a disposable test project and verify no orphan Auth user is left.
 - Test Android biometric/screen-lock, Windows Hello, macOS/iOS platform authenticator and password fallback on physical devices.
 
-## Static checks already verified in production
+## Latest static production checks (14 December 2026)
 
-- The passkey deletion RPC is executable by service_role and not executable by anon or authenticated.
+- Supabase security scan reports 0 critical findings.
+- Inspected 31 public SECURITY DEFINER functions: none is executable by `anon`; 24 are executable by `authenticated` because they are used by signed-in workflows; all 31 have a fixed `search_path`.
+- RLS is enabled on all 18 inspected public tables.
+- These are static ACL/configuration checks, not adversarial proof of the function bodies. Run the matrix above with separate identities in two colleges before release. Do not blanket-revoke authenticated execution from the 24 app-facing RPCs.
+- Passkey deletion RPC is executable by service_role and not by anon or authenticated.
 - The admin member update predicate excludes administrator target accounts.
 - The database check-in deadline uses clock_timestamp() >= deadline_at, matching the client-side close boundary.
-- The current production dataset has 2 profiles and no classes, enrollments, sessions or attendance records; full attendance E2E was not run there.
-- Supabase Advisor still reports 24 authenticated-callable SECURITY DEFINER functions and leaked-password protection disabled. Do not blanket-revoke these RPCs; they are client-used and require the matrix above before any privilege changes.
+- The live production dataset has 2 profiles (1 admin and 1 teacher) and no classes, enrollments, sessions or attendance records. No synthetic data was inserted.
+- Latest CI on commit `5752711e4e4d9a3db54b5afa8e8bf07352ef094a`: TypeScript, lint, production build and all five native validation targets passed.
+- Latest npm audit artifact reports 0 vulnerabilities.
+- Supabase Auth leaked-password protection remains disabled and must be enabled in the Dashboard.
 
 ## Release sign-off
 
