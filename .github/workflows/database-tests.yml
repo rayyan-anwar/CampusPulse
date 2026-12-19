@@ -27,8 +27,6 @@ jobs:
           version: latest
       - name: Initialize local Supabase configuration
         run: supabase init --force
-      - name: Start isolated local Supabase stack
-        run: supabase start -x studio,edge-runtime,logflare,vector,imgproxy
       - name: Normalize legacy duplicate migration prefixes for local CLI
         run: |
           python - <<'PY'
@@ -40,7 +38,9 @@ jobs:
               if path != target:
                   path.rename(target)
           PY
-      - name: Apply every migration to a clean local database
+      - name: Start isolated local Supabase stack
+        run: supabase start -x studio,edge-runtime,logflare,vector,imgproxy
+      - name: Reset local database from normalized migrations
         run: supabase db reset
       - name: Run database security invariant tests
         run: supabase test db
