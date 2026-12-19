@@ -1,4 +1,5 @@
 -- Teachers verify the student identity only; they must not read private family values.
+drop policy if exists "student and admin read profile change requests" on public.student_profile_update_requests;
 drop policy if exists "student and authorized reviewers read profile change requests" on public.student_profile_update_requests;
 create policy "student and admin read profile change requests" on public.student_profile_update_requests
 for select to authenticated using (

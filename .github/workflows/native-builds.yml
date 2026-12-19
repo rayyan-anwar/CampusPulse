@@ -8,6 +8,14 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'public/campuspulse-icon.svg'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/native-builds.yml'
+      - 'src-tauri/**'
+      - 'src/**'
+      - 'package.json'
+      - 'public/campuspulse-icon.svg'
   workflow_dispatch:
     inputs:
       platform:
@@ -26,9 +34,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: campuspulse-native-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android:
-    if: ${{ github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'android' }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || inputs.platform == 'all' || inputs.platform == 'android' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,7 +82,7 @@ jobs:
           retention-days: 14
 
   ios:
-    if: ${{ github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'ios' }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || inputs.platform == 'all' || inputs.platform == 'ios' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -96,7 +108,7 @@ jobs:
           retention-days: 14
 
   windows:
-    if: ${{ github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'windows' }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || inputs.platform == 'all' || inputs.platform == 'windows' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -116,7 +128,7 @@ jobs:
           retention-days: 14
 
   macos:
-    if: ${{ github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'macos' }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || inputs.platform == 'all' || inputs.platform == 'macos' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -136,7 +148,7 @@ jobs:
           retention-days: 14
 
   linux:
-    if: ${{ github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'linux' }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || inputs.platform == 'all' || inputs.platform == 'linux' }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
