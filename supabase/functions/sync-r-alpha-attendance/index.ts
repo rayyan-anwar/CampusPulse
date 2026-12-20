@@ -61,10 +61,11 @@ Deno.serve(async (request) => {
     try {
       const { data: studentResult, error: studentError } = await supabase.auth.admin.getUserById(row.payload.student_id);
       if (studentError || !studentResult.user?.email) throw new Error("Student account email is unavailable");
+      if (!studentResult.user.email_confirmed_at) throw new Error("Student CampusPulse email must be verified before cross-platform linking");
       let teacherEmail: string | null = null;
       if (row.payload.teacher_id) {
         const { data: teacherResult } = await supabase.auth.admin.getUserById(row.payload.teacher_id);
-        teacherEmail = teacherResult.user?.email ?? null;
+        teacherEmail = teacherResult.user?.email_confirmed_at ? teacherResult.user.email ?? null : null;
       }
       events.push({
         ...row.payload,
