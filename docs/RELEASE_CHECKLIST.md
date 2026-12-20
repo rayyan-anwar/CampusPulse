@@ -6,21 +6,24 @@ Last checked: 20 December 2026 (IST)
 
 Current implementation branch: `design/campuspulse-editorial-system`
 
-Latest branch commit: `8d281f6c5bd9ed5fd362609aad6f4c0ebe22597c`
+Latest application commit: `8d281f6c5bd9ed5fd362609aad6f4c0ebe22597c`
 
 - [x] Core CI passed: [run 50592061625](https://github.com/rayyan-anwar/CampusPulse/actions/runs/50592061625)
 - [x] Local Supabase migration reset and database security tests passed: [run 50592061644](https://github.com/rayyan-anwar/CampusPulse/actions/runs/50592061644)
 - [x] Native validation builds passed for Android, iOS Simulator, Windows, macOS and Linux: [run 50592061575](https://github.com/rayyan-anwar/CampusPulse/actions/runs/50592061575)
 - [x] Titanium Glassmorphism / metallic UI changes committed in `src/app/globals.css`.
-- [ ] Visual review of the deployed preview. A fresh preview for the latest commit was requested, but Vercel still reports it as QUEUED with no build events. Do not call the UI live-verified until it reaches READY and is visually checked.
+- [x] Vercel preview build completed successfully for the application commit below.
+- [ ] Visual review of the preview. Preview deployments have Vercel SSO protection enabled; automated public-page access was not possible. A signed-in visual/browser check is still required.
 - [ ] Pull request #2 reviewed and merged. It remains open and unmerged: https://github.com/rayyan-anwar/CampusPulse/pull/2
 
-## Current Vercel preview attempt
+## Current Vercel preview
 
 - Deployment: https://campuspulse-3kg6krckz-rayyan-c818.vercel.app
 - Deployment ID: `dpl_2T9mLTKCh3TcsYUCscJgJBEzt4Rx`
 - Source commit: `8d281f6c5bd9ed5fd362609aad6f4c0ebe22597c`
-- Last observed state: `QUEUED`; Vercel returned no build events. This is a platform queue state, not a successful build.
+- State: `READY`.
+- Build log confirms dependency install, 0 npm vulnerabilities, Next.js production compilation, TypeScript, static generation of 19 pages and output deployment completed.
+- Vercel's preview SSO protection prevents anonymous automated visual verification. Do not describe the UI as visually inspected.
 
 ## Supabase production state
 
@@ -64,4 +67,4 @@ A dedicated Supabase development branch was previously quoted at US$0.01344/hour
 - No production deployment has been performed by this workflow.
 - No synthetic attendance or student records were inserted.
 - Never commit signing keys, service-role secrets or other credentials to the repository.
-- A successful CI run proves the checked code/build/test jobs passed; it does not prove physical device behavior, production authorization, or visual rendering on the live preview.
+- CI and a READY preview build do not prove physical device behavior, production authorization, or visual rendering on the live preview.
