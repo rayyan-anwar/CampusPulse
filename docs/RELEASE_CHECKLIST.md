@@ -17,15 +17,18 @@ The passkey function defaults to the current production hostname. If the app is 
 
 Migration 0028 scopes profile visibility and teacher profile-review RPCs to the signed-in user's college, and attendance check-in requires a student profile in the same college as the class. Migration 0029 removes client EXECUTE access to the unused expired-session maintenance RPC. Migration 0030 makes last-passkey deletion atomic under a per-account row lock, restricts that RPC to service_role, prevents the admin member editor from changing other administrator accounts, and aligns the database attendance deadline boundary with the client. The production SQL changes were verified against the existing admin and teacher accounts.
 
-## Latest static security and database audit (14 December 2026)
+## Latest live security and database audit (20 December 2026)
 
-- Supabase security scan: 0 critical findings.
+- Live Supabase checks are now responding. Migration history lists migrations through 0030; Edge Functions `admin-create-members` v3, `passkey` v5, `bulk-import-students` v4 and `student-id-login` v3 are ACTIVE.
+- Live database audit: 2 profiles, 0 classes, 0 enrollments, 0 attendance sessions, 0 attendance records and 0 student-private-detail rows. No synthetic records were inserted.
+- RLS is enabled on all 18 inspected public tables; none were found without RLS. No public SECURITY DEFINER function is executable by `anon`; 24 are callable by `authenticated` and all inspected functions have fixed `search_path`.
+- Current security advisor findings: leaked-password protection disabled; three RLS-enabled service-only tables have no policies (`admin_bootstrap_tokens`, `passkey_challenges`, `passkey_credentials`); 24 authenticated-callable SECURITY DEFINER RPC warnings require function-by-function authorization review, not blanket revocation.
 - 31 public SECURITY DEFINER functions inspected: 0 executable by `anon`; 24 executable by `authenticated`; all 31 have a fixed `search_path`.
 - The 24 authenticated-callable functions are intentionally used by signed-in app workflows. This static check does not prove every function's authorization logic. The adversarial two-college test matrix remains a release blocker; do not blanket-revoke these functions.
 - Row-level security is enabled on all 18 inspected public tables.
 - Live production data: 2 profiles (1 admin, 1 teacher), 0 classes, 0 enrollments, 0 attendance sessions, 0 attendance records and 0 student-private-detail rows. No synthetic data was inserted.
 - The latest dependency audit artifact for commit `5752711e4e4d9a3db54b5afa8e8bf07352ef094a` reports 0 vulnerabilities (0 critical/high/moderate/low).
-- The Supabase Auth leaked-password protection warning remains active. It must be enabled in the Dashboard; the connected database tools do not expose this Auth dashboard setting.
+- Performance advisor found 17 unindexed foreign-key columns. Migration `0031_index_foreign_key_columns.sql` and pgTAP coverage have been added to the open PR branch; they are not yet applied to production.
 
 ## Required Auth dashboard setting
 
@@ -66,6 +69,10 @@ A dedicated Supabase development branch was quoted at **US$0.01344/hour**. It ha
 - macOS/iOS: create and use a Touch ID / Face ID / device passcode passkey.
 - Test password fallback and passkey deletion safeguards.
 - Confirm that the app returns to password sign-in when WebAuthn is unsupported.
+
+## New performance migration (PR branch only)
+
+Migration `0031_index_foreign_key_columns.sql` adds indexes for the 17 foreign-key columns flagged by the live performance advisor. `supabase/tests/0031_foreign_key_indexes.test.sql` checks their presence. The migration must pass CI and be reviewed before production application.
 
 ## Release gates
 
