@@ -148,4 +148,4 @@ select vault.create_secret('PASTE_THE_SHARED_SECRET_HERE', 'r_alpha_campuspulse_
 
 The outbox records inserts and audited attendance corrections. The Edge Function sends batches of up to 100 records and retries failures. R-Alpha links a student only when the email is verified in both projects; teacher visibility additionally requires the approved teacher role in R-Alpha. Unmatched records remain unlinked and are not visible to students or teachers. Duplicate delivery is safe, and older retries cannot overwrite newer attendance corrections.
 
-If the shared secret is not configured, CampusPulse attendance continues to work normally and no records are sent to R-Alpha.
+The shared secret entries currently differ between the two Vaults. Replace the Vercel production variable and both Vault values with one identical 48-byte random secret before enabling real synchronization. Until they match, the scheduled sender will reject delivery and CampusPulse attendance continues to work normally.
