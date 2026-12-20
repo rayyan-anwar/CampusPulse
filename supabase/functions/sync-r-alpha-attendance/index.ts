@@ -46,6 +46,7 @@ Deno.serve(async (request) => {
     .from("r_alpha_attendance_outbox")
     .select("id,event_id,payload,attempts")
     .is("delivered_at", null)
+    .order("attempts", { ascending: true })
     .order("created_at", { ascending: true })
     .limit(100);
 
