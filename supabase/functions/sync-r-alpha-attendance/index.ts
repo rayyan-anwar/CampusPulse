@@ -22,26 +22,36 @@ type OutboxRow = {
   };
 };
 
+function safeEqual(left: string, right: string) {
+  const a = new TextEncoder().encode(left);
+  const b = new TextEncoder().encode(right);
+  if (a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let index = 0; index < a.length; index += 1) mismatch |= a[index] ^ b[index];
+  return mismatch === 0;
+}
+
 Deno.serve(async (request) => {
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
-  const syncSecret = Deno.env.get("CAMPUSPULSE_SYNC_FUNCTION_SECRET") ?? "";
   const suppliedSecret = request.headers.get("x-sync-secret") ?? "";
-  if (syncSecret.length < 32 || suppliedSecret !== syncSecret) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const targetUrl = Deno.env.get("R_ALPHA_ATTENDANCE_SYNC_URL");
-  const targetSecret = Deno.env.get("R_ALPHA_ATTENDANCE_SYNC_SECRET");
-  if (!supabaseUrl || !serviceKey || !targetUrl || !targetSecret || targetSecret.length < 32) {
-    return Response.json({ error: "Attendance sync environment is incomplete" }, { status: 503 });
+  if (!supabaseUrl || !serviceKey) {
+    return Response.json({ error: "CampusPulse service configuration is unavailable" }, { status: 503 });
   }
 
   const supabase = createClient(supabaseUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+  const { data: targetSecret, error: secretError } = await supabase.rpc("get_r_alpha_attendance_sync_secret");
+  if (secretError || typeof targetSecret !== "string" || targetSecret.length < 32) {
+    return Response.json({ error: "R-Alpha attendance sync credential is not configured" }, { status: 503 });
+  }
+  if (!suppliedSecret || !safeEqual(suppliedSecret, targetSecret)) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const targetUrl = "https://r-alpha-education.vercel.app/api/integrations/campuspulse/attendance";
   const { data: pending, error: readError } = await supabase
     .from("r_alpha_attendance_outbox")
     .select("id,event_id,payload,attempts")
