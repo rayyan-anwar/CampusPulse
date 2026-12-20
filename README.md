@@ -128,15 +128,14 @@ CampusPulse remains the source of truth for check-ins, attendance corrections, c
 
 ### Configure the secure delivery
 
-1. Apply migrations `0030_r_alpha_attendance_outbox.sql` and `0031_r_alpha_sync_vault_secret_reader.sql` after the existing live migrations through 0029.
-2. Deploy the Edge Function (the project service-role key is supplied automatically by Supabase):
-   `supabase functions deploy sync-r-alpha-attendance`
+1. Migrations `0030_r_alpha_attendance_outbox.sql` and `0031_r_alpha_sync_vault_secret_reader.sql` are applied to the CampusPulse Supabase project.
+2. Edge Function `sync-r-alpha-attendance` is deployed and active. Its request verification is handled by a constant-time comparison against the private Vault credential; do not expose that credential.
 3. Generate one high-entropy secret locally with `openssl rand -hex 48`. Use exactly the same value in all three locations:
    - Vercel production environment variable `CAMPUSPULSE_SYNC_SECRET` (encrypted).
    - R-Alpha Supabase Vault secret named `r_alpha_campuspulse_sync_secret`.
    - CampusPulse Supabase Vault secret named `campuspulse_r_alpha_sync_secret`.
 4. After adding the Vercel variable, redeploy R-Alpha Education. Never commit the secret or place it in a `NEXT_PUBLIC_` variable.
-5. Enable the scheduled delivery in CampusPulse Supabase SQL Editor. Use the legacy anon JWT key from Project Settings → API as the Authorization bearer; the Edge Function also checks the private Vault secret in the `x-sync-secret` header.
+5. The CampusPulse five-minute Cron job is already active. It reads the secret from Vault and skips delivery until that secret exists. The Edge Function accepts no JWT but independently requires the high-entropy `x-sync-secret` header, which is checked in constant time.
 
 Example Vault setup (replace the placeholder with the same generated value in each project's SQL Editor; do not commit it):
 ```sql
@@ -147,28 +146,6 @@ select vault.create_secret('PASTE_THE_SHARED_SECRET_HERE', 'campuspulse_r_alpha_
 select vault.create_secret('PASTE_THE_SHARED_SECRET_HERE', 'r_alpha_campuspulse_sync_secret');
 ```
 
-Enable the scheduler extensions and create the five-minute job in the CampusPulse project:
-```sql
-create extension if not exists pg_cron;
-create extension if not exists pg_net;
-
-select cron.schedule(
-  'r-alpha-attendance-sync',
-  '*/5 * * * *',
-  $job$
-  select net.http_post(
-    url := 'https://oovnbdkkrvwwmviklkxe.supabase.co/functions/v1/sync-r-alpha-attendance',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer PASTE_CAMPUSPULSE_LEGACY_ANON_JWT_HERE',
-      'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'campuspulse_r_alpha_sync_secret')
-    ),
-    body := '{}'::jsonb
-  );
-  $job$
-);
-```
-
 The outbox records inserts and audited attendance corrections. The Edge Function sends batches of up to 100 records and retries failures. R-Alpha links a student only when the email is verified in both projects; teacher visibility additionally requires the approved teacher role in R-Alpha. Unmatched records remain unlinked and are not visible to students or teachers. Duplicate delivery is safe, and older retries cannot overwrite newer attendance corrections.
 
-If the shared secret or schedule is not configured, CampusPulse attendance continues to work normally and no records are sent to R-Alpha.
+If the shared secret is not configured, CampusPulse attendance continues to work normally and no records are sent to R-Alpha.
