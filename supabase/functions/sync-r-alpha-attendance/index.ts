@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 type OutboxRow = {
   id: number;
   event_id: string;
+  attempts: number;
   payload: {
     record_id: string;
     college_id: string;
@@ -43,7 +44,7 @@ Deno.serve(async (request) => {
   });
   const { data: pending, error: readError } = await supabase
     .from("r_alpha_attendance_outbox")
-    .select("id,event_id,payload")
+    .select("id,event_id,payload,attempts")
     .is("delivered_at", null)
     .order("created_at", { ascending: true })
     .limit(100);
@@ -100,7 +101,7 @@ Deno.serve(async (request) => {
     } catch (error) {
       const message = error instanceof Error ? error.message : "Attendance delivery failed";
       await supabase.from("r_alpha_attendance_outbox")
-        .update({ attempts: 1, last_error: message.slice(0, 500) })
+        .update({ attempts: eventRows.reduce((max, row) => Math.max(max, row.attempts), 0) + 1, last_error: message.slice(0, 500) })
         .in("id", eventRows.map((row) => row.id));
       return Response.json({ error: message, delivered: 0, attempted: events.length }, { status: 502 });
     }
@@ -108,7 +109,7 @@ Deno.serve(async (request) => {
 
   for (const item of failed) {
     await supabase.from("r_alpha_attendance_outbox")
-      .update({ attempts: 1, last_error: item.message })
+      .update({ attempts: item.id, last_error: item.message })
       .eq("id", item.id);
   }
 
