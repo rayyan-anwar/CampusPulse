@@ -49,6 +49,7 @@ A single-college attendance portal for one institution's students, teachers and 
    - `supabase/migrations/0023_break_classes_enrollments_rls_recursion.sql`
    - `supabase/migrations/0024_grant_authenticated_class_reads.sql`
    - `supabase/migrations/0030_r_alpha_attendance_outbox.sql`
+   - `supabase/migrations/0031_r_alpha_sync_vault_secret_reader.sql`
 3. A placeholder college setup row is created for the first administrator. In a fresh project, insert one row before creating the first Auth user:
    `INSERT INTO public.college_settings (college_name,academic_year) VALUES ('College Setup Pending','2026-2027');`
    The administrator replaces this placeholder from the College Identity panel after first login.
@@ -123,40 +124,44 @@ Open GitHub → Actions → **CampusPulse Rust native builds** → Run workflow.
 
 ## R-Alpha Education attendance reporting integration
 
-CampusPulse remains the source of truth for check-ins, attendance corrections, class assignments and official monthly registers. An optional private outbox mirrors attendance events into R-Alpha Education so students can review lecture history and teachers can analyze assigned-class attendance without exposing the CampusPulse database.
+CampusPulse remains the source of truth for check-ins, attendance corrections, class assignments and official monthly registers. A private outbox mirrors changes into R-Alpha Education for student lecture history and teacher attendance analysis. The Supabase projects remain separate.
 
-### Configure the integration
+### Configure the secure delivery
 
-1. Deploy the CampusPulse migration `0025_r_alpha_attendance_outbox.sql` after migration 0024.
-2. Deploy the Edge Function:
+1. Apply migrations `0030_r_alpha_attendance_outbox.sql` and `0031_r_alpha_sync_vault_secret_reader.sql` after the existing live migrations through 0029.
+2. Deploy the Edge Function (the project service-role key is supplied automatically by Supabase):
    `supabase functions deploy sync-r-alpha-attendance`
-3. Configure Edge Function secrets (never commit their values):
-   ```bash
-   supabase secrets set R_ALPHA_ATTENDANCE_SYNC_URL=https://r-alpha-education.vercel.app/api/integrations/campuspulse/attendance
-   supabase secrets set R_ALPHA_ATTENDANCE_SYNC_SECRET=<same-random-secret-as-R-Alpha>
-   supabase secrets set CAMPUSPULSE_SYNC_FUNCTION_SECRET=<separate-random-secret>
-   ```
-4. Add the matching `CAMPUSPULSE_SYNC_SECRET` and server-only `SUPABASE_SERVICE_ROLE_KEY` to the R-Alpha Education production environment. Generate at least 32 random bytes for both shared secrets. Do not use a `NEXT_PUBLIC_` variable.
-5. In Supabase Vault, store the CampusPulse service-role key and function invocation secret. Schedule `sync-r-alpha-attendance` every five minutes using Supabase Cron and `net.http_post`, with the service-role key as the function Authorization bearer and the function invocation secret in `x-sync-secret`.
-6. Trigger a test attendance session using test accounts, then confirm delivery and the R-Alpha attendance page.
+3. Generate one high-entropy secret locally with `openssl rand -hex 48`. Use exactly the same value in all three locations:
+   - Vercel production environment variable `CAMPUSPULSE_SYNC_SECRET` (encrypted).
+   - R-Alpha Supabase Vault secret named `r_alpha_campuspulse_sync_secret`.
+   - CampusPulse Supabase Vault secret named `campuspulse_r_alpha_sync_secret`.
+4. After adding the Vercel variable, redeploy R-Alpha Education. Never commit the secret or place it in a `NEXT_PUBLIC_` variable.
+5. Enable the scheduled delivery in CampusPulse Supabase SQL Editor. Use the legacy anon JWT key from Project Settings → API as the Authorization bearer; the Edge Function also checks the private Vault secret in the `x-sync-secret` header.
 
-The sender reads only the private outbox, resolves student and teacher email addresses server-side from CampusPulse Auth, and posts batches of at most 100 events. R-Alpha links records only to accounts with the same **verified email**; unlinked events remain visible to R-Alpha administrators but not to students or teachers. CampusPulse corrections create new outbox events. The R-Alpha mirror is idempotent by attendance record ID.
-
-Example Vault/Cron setup (replace the values before running; never commit them):
+Example Vault setup (replace the placeholder with the same generated value in each project's SQL Editor; do not commit it):
 ```sql
-select vault.create_secret('CAMPUSPULSE_SERVICE_ROLE_KEY', 'campuspulse_service_role_key');
-select vault.create_secret('CAMPUSPULSE_SYNC_FUNCTION_SECRET', 'campuspulse_sync_function_secret');
+-- Run in the CampusPulse Supabase project:
+select vault.create_secret('PASTE_THE_SHARED_SECRET_HERE', 'campuspulse_r_alpha_sync_secret');
+
+-- Run separately in the R-Alpha Education Supabase project:
+select vault.create_secret('PASTE_THE_SHARED_SECRET_HERE', 'r_alpha_campuspulse_sync_secret');
+```
+
+Enable the scheduler extensions and create the five-minute job in the CampusPulse project:
+```sql
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
 
 select cron.schedule(
   'r-alpha-attendance-sync',
   '*/5 * * * *',
   $job$
   select net.http_post(
-    url := 'https://YOUR_CAMPUSPULSE_PROJECT_REF.supabase.co/functions/v1/sync-r-alpha-attendance',
+    url := 'https://oovnbdkkrvwwmviklkxe.supabase.co/functions/v1/sync-r-alpha-attendance',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'campuspulse_service_role_key'),
-      'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'campuspulse_sync_function_secret')
+      'Authorization', 'Bearer PASTE_CAMPUSPULSE_LEGACY_ANON_JWT_HERE',
+      'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'campuspulse_r_alpha_sync_secret')
     ),
     body := '{}'::jsonb
   );
@@ -164,4 +169,6 @@ select cron.schedule(
 );
 ```
 
-If the integration is not configured, CampusPulse attendance continues to work normally and no attendance data is sent to R-Alpha.
+The outbox records inserts and audited attendance corrections. The Edge Function sends batches of up to 100 records and retries failures. R-Alpha links a student only when the email is verified in both projects; teacher visibility additionally requires the approved teacher role in R-Alpha. Unmatched records remain unlinked and are not visible to students or teachers. Duplicate delivery is safe, and older retries cannot overwrite newer attendance corrections.
+
+If the shared secret or schedule is not configured, CampusPulse attendance continues to work normally and no records are sent to R-Alpha.
