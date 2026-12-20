@@ -1,0 +1,49 @@
+name: CampusPulse local database security tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
+      - '.github/workflows/database-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: campuspulse-db-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Initialize local Supabase configuration
+        run: supabase init --force
+      - name: Normalize legacy duplicate migration prefixes for local CLI
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          migrations = sorted(Path('supabase/migrations').glob('*.sql'))
+          for version, path in enumerate(migrations, start=1):
+              suffix = path.name.split('_', 1)[1]
+              target = path.with_name(f'{version:04d}_{suffix}')
+              if path != target:
+                  path.rename(target)
+          PY
+      - name: Start isolated local Supabase stack
+        run: supabase start -x studio,edge-runtime,logflare,vector,imgproxy
+      - name: Reset local database from normalized migrations
+        run: supabase db reset
+      - name: Run database security invariant tests
+        run: supabase test db
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
