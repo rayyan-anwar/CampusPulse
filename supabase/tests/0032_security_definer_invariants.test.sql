@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(3);
+select plan(4);
 
 select ok(
   not exists (
@@ -43,6 +43,20 @@ select ok(
       and p.prosrc !~* 'auth[.]uid[[:space:]]*[(][[:space:]]*[)]'
   ),
   'every authenticated-callable SECURITY DEFINER function derives caller identity from auth.uid()'
+);
+
+select ok(
+  not exists (
+    select 1
+    from (values
+      ('admin_bootstrap_tokens'),
+      ('passkey_challenges'),
+      ('passkey_credentials')
+    ) as service_tables(table_name)
+    where has_table_privilege('anon', format('public.%I', table_name), 'SELECT,INSERT,UPDATE,DELETE')
+       or has_table_privilege('authenticated', format('public.%I', table_name), 'SELECT,INSERT,UPDATE,DELETE')
+  ),
+  'service-only credential and bootstrap tables are inaccessible to anon and authenticated'
 );
 
 select * from finish();
