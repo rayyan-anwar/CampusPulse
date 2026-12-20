@@ -1,86 +1,67 @@
-# CampusPulse release and device verification
+# CampusPulse release and verification status
 
-## Supabase production configuration
+Last checked: 20 December 2026 (IST)
 
-The production project has migrations 0026, 0027, 0028, 0029 and 0030 applied. The following Edge Functions are deployed:
+## Code and CI
 
-- `admin-create-members`: JWT verification enabled.
-- `passkey`: JWT verification disabled so passwordless sign-in can reach the function. Protected operations validate the bearer session in the handler.
-- `bulk-import-students`: JWT verification enabled; creates student accounts with trusted college/role metadata.
-- `student-id-login`: JWT verification disabled for the login flow; browser CORS is restricted to the configured app origin.
+Current implementation branch: `design/campuspulse-editorial-system`
 
-The passkey function defaults to the current production hostname. If the app is moved to another domain, set these Edge Function secrets before users register new passkeys:
+Latest branch commit: `8d281f6c5bd9ed5fd362609aad6f4c0ebe22597c`
 
-- `PASSKEY_RP_ID`: hostname only, for example `campuspulse.example.com`.
-- `PASSKEY_ORIGIN`: full HTTPS origin, for example `https://campuspulse.example.com`.
-- `CAMPUSPULSE_APP_ORIGIN`: exact frontend origin for member-management CORS.
+- [x] Core CI passed: [run 50592061625](https://github.com/rayyan-anwar/CampusPulse/actions/runs/50592061625)
+- [x] Local Supabase migration reset and database security tests passed: [run 50592061644](https://github.com/rayyan-anwar/CampusPulse/actions/runs/50592061644)
+- [x] Native validation builds passed for Android, iOS Simulator, Windows, macOS and Linux: [run 50592061575](https://github.com/rayyan-anwar/CampusPulse/actions/runs/50592061575)
+- [x] Titanium Glassmorphism / metallic UI changes committed in `src/app/globals.css`.
+- [ ] Visual review of the deployed preview. A fresh preview for the latest commit was requested, but Vercel still reports it as QUEUED with no build events. Do not call the UI live-verified until it reaches READY and is visually checked.
+- [ ] Pull request #2 reviewed and merged. It remains open and unmerged: https://github.com/rayyan-anwar/CampusPulse/pull/2
 
-Migration 0028 scopes profile visibility and teacher profile-review RPCs to the signed-in user's college, and attendance check-in requires a student profile in the same college as the class. Migration 0029 removes client EXECUTE access to the unused expired-session maintenance RPC. Migration 0030 makes last-passkey deletion atomic under a per-account row lock, restricts that RPC to service_role, prevents the admin member editor from changing other administrator accounts, and aligns the database attendance deadline boundary with the client. The production SQL changes were verified against the existing admin and teacher accounts.
+## Current Vercel preview attempt
 
-## Latest live security and database audit (20 December 2026)
+- Deployment: https://campuspulse-3kg6krckz-rayyan-c818.vercel.app
+- Deployment ID: `dpl_2T9mLTKCh3TcsYUCscJgJBEzt4Rx`
+- Source commit: `8d281f6c5bd9ed5fd362609aad6f4c0ebe22597c`
+- Last observed state: `QUEUED`; Vercel returned no build events. This is a platform queue state, not a successful build.
 
-- Live Supabase checks are now responding. Migration history lists migrations through 0030; Edge Functions `admin-create-members` v3, `passkey` v5, `bulk-import-students` v4 and `student-id-login` v3 are ACTIVE.
-- Live database audit: 2 profiles, 0 classes, 0 enrollments, 0 attendance sessions, 0 attendance records and 0 student-private-detail rows. No synthetic records were inserted.
-- RLS is enabled on all 18 inspected public tables; none were found without RLS. No public SECURITY DEFINER function is executable by `anon`; 24 are callable by `authenticated` and all inspected functions have fixed `search_path`.
-- Current security advisor findings: leaked-password protection disabled; three RLS-enabled service-only tables have no policies (`admin_bootstrap_tokens`, `passkey_challenges`, `passkey_credentials`); 24 authenticated-callable SECURITY DEFINER RPC warnings require function-by-function authorization review, not blanket revocation.
-- 31 public SECURITY DEFINER functions inspected: 0 executable by `anon`; 24 executable by `authenticated`; all 31 have a fixed `search_path`.
-- The 24 authenticated-callable functions are intentionally used by signed-in app workflows. This static check does not prove every function's authorization logic. The adversarial two-college test matrix remains a release blocker; do not blanket-revoke these functions.
-- Row-level security is enabled on all 18 inspected public tables.
-- Live production data: 2 profiles (1 admin, 1 teacher), 0 classes, 0 enrollments, 0 attendance sessions, 0 attendance records and 0 student-private-detail rows. No synthetic data was inserted.
-- The latest dependency audit artifact for commit `5752711e4e4d9a3db54b5afa8e8bf07352ef094a` reports 0 vulnerabilities (0 critical/high/moderate/low).
-- Performance advisor found 17 unindexed foreign-key columns. Migration `0031_index_foreign_key_columns.sql` and pgTAP coverage have been added to the open PR branch; they are not yet applied to production.
+## Supabase production state
 
-## Required Auth dashboard setting
+Project: `oovnbdkkrvwwmviklkxe` (status last checked: `ACTIVE_HEALTHY`).
 
-In Supabase Dashboard, open **Authentication → Password Security** and enable **Leaked password protection**. This is an Auth configuration setting and is not controlled by a SQL migration. Re-run the Supabase security advisor after enabling it.
+The live migration history includes the CampusPulse migrations through the passkey hardening migration, followed by three additional migrations named:
+- `r_alpha_attendance_outbox`
+- `r_alpha_sync_vault_secret_reader`
+- `grant_service_role_attendance_outbox_access`
 
-## Native build pipeline
+These additional entries are not present in the CampusPulse branch migration sequence. Treat this as migration-history/schema drift that must be reconciled before applying further numbered migrations. Do not blindly apply branch migrations to production.
 
-The latest core CI workflow for commit `5752711e4e4d9a3db54b5afa8e8bf07352ef094a` passed dependency install/audit capture, TypeScript, lint and production build:
-- [Core CI run](https://github.com/rayyan-anwar/CampusPulse/actions/runs/49279180354)
-- [Dependency audit artifact](https://github.com/rayyan-anwar/CampusPulse/actions/runs/49279180354)
+Live advisor findings at last check:
+- Leaked-password protection is disabled.
+- 17 foreign-key columns are reported as unindexed. The additive fix and pgTAP coverage exist on the branch in `0031_index_foreign_key_columns.sql` and `0031_foreign_key_indexes.test.sql`; the indexes were not present in the last direct read-only index check.
+- 24 authenticated-callable SECURITY DEFINER functions are flagged by the advisor. They are application RPCs; do not blanket-revoke them. The branch has invariant tests for fixed search_path, caller identity derivation and anonymous access, but these do not replace function-by-function adversarial tests.
+- Three service-only tables have RLS enabled and no policies: `admin_bootstrap_tokens`, `passkey_challenges`, and `passkey_credentials`. Their table grants were previously audited as service-role-only; retain that intentional model.
+- `pg_net` is installed in the public schema; assess extension relocation separately before changing it.
 
-The latest native workflow for the same commit passed all five jobs: Windows, macOS, Linux, Android APK and iOS Simulator:
-- [Native build run and artifacts](https://github.com/rayyan-anwar/CampusPulse/actions/runs/49279180281)
+The last database content audit found 2 profiles (1 admin, 1 teacher), and no classes, enrollments, attendance sessions, attendance records or student-private-detail rows. Do not add synthetic test data to production.
 
-These are unsigned validation builds; the iOS output is not an App Store-signed IPA. The desktop and mobile shells currently load the hosted web application. They are not offline-first native clients. iOS distribution to physical devices/App Store requires Apple signing certificates and provisioning profiles. Android production distribution requires a release keystore and signing configuration. Do not put signing keys in source control; use GitHub Actions secrets.
+## Remaining release gates
 
-## Required end-to-end test data
+- [ ] Enable Supabase Auth leaked-password protection in Dashboard → Authentication → Password Security. This is an Auth dashboard setting, not a SQL migration: https://supabase.com/dashboard/project/oovnbdkkrvwwmviklkxe/auth/users
+- [ ] Reconcile the three additional live migration-history entries with the CampusPulse migration files before any further production DDL.
+- [ ] Review and apply the 17 FK indexes through a reviewed, migration-history-consistent production migration.
+- [ ] Review migration `0033_revoke_public_function_execute.sql` against the live schema and all functions, including the additional outbox functions, before production use.
+- [ ] Run two-college adversarial authorization and attendance end-to-end tests in a dedicated non-production database. Production has no suitable class/enrollment/session fixtures. Do not create fake production records.
+- [ ] Physically test passkey registration, sign-in, fallback and last-passkey deletion on Android, Windows Hello and Apple devices.
+- [ ] Configure Android release keystore and Apple signing/provisioning credentials securely for distribution. CI artifacts are unsigned validation builds; the iOS build is a Simulator build.
+- [ ] Decide whether offline-first native operation is required; current Tauri shells load the hosted web application and are not offline-first.
+- [ ] Complete commercial onboarding, licensing/billing and support operations before selling to institutions.
+- [ ] Review/merge PR #2 deliberately, then approve a separate production deployment.
 
-The production database currently has no classes, enrollments or attendance sessions. Do not create fake records in the live college database just to make tests pass.
+## Test environment and cost constraint
 
-A dedicated Supabase development branch was quoted at **US$0.01344/hour**. It has not been created because the user has not explicitly approved this recurring cost. After a test environment is available, create synthetic College A and College B fixtures and verify:
+A dedicated Supabase development branch was previously quoted at US$0.01344/hour. It has not been created. Do not create paid infrastructure or recurring-cost resources without explicit cost approval. Once a non-production environment exists, use synthetic College A and College B accounts to test class assignment, enrollment, the 10-second attendance deadline, late/duplicate/wrong-code/non-enrolled/cross-college rejection, exports and profile approval.
 
-1. Admin creates a class and assigns a teacher.
-2. Admin enrolls a student.
-3. Teacher starts an attendance session.
-4. Student checks in before the 10-second deadline.
-5. Student check-in after expiry is rejected by the server.
-6. Duplicate check-in is rejected.
-7. Wrong code, non-enrolled student and cross-college check-in are rejected.
-8. Monthly register and CSV/PDF export show the correct college identity.
-9. Student profile change request requires authorized review.
-10. Admin, teacher and student role restrictions are enforced across both colleges.
+## Production safety
 
-## Physical device test matrix
-
-- Android Chrome: create a passkey using device biometrics or screen lock, then sign in with it.
-- Windows: create and use a Windows Hello passkey.
-- macOS/iOS: create and use a Touch ID / Face ID / device passcode passkey.
-- Test password fallback and passkey deletion safeguards.
-- Confirm that the app returns to password sign-in when WebAuthn is unsupported.
-
-## New performance migration (PR branch only)
-
-Migration `0031_index_foreign_key_columns.sql` adds indexes for the 17 foreign-key columns flagged by the live performance advisor. `supabase/tests/0031_foreign_key_indexes.test.sql` checks their presence. The migration must pass CI and be reviewed before production application.
-
-## Release gates
-
-- [ ] Leaked password protection enabled in Supabase Auth.
-- [ ] Dedicated non-production test environment created and two-college E2E/security suite passed.
-- [x] Core CI (typecheck, lint and production build) passed on commit `5752711e4e4d9a3db54b5afa8e8bf07352ef094a`.
-- [x] Native CI passed for Windows, macOS, Linux, Android and iOS Simulator on the same commit.
-- [x] npm audit report reviewed: 0 vulnerabilities reported.
-- [ ] Physical Android, Windows and Apple device tests passed.
-- [ ] Native signing configured for distribution.
-- [ ] PR reviewed and merged deliberately; production deployment approved separately.
+- No production deployment has been performed by this workflow.
+- No synthetic attendance or student records were inserted.
+- Never commit signing keys, service-role secrets or other credentials to the repository.
+- A successful CI run proves the checked code/build/test jobs passed; it does not prove physical device behavior, production authorization, or visual rendering on the live preview.
