@@ -55,7 +55,7 @@ Deno.serve(async (request) => {
 
   const events: Array<Record<string, unknown>> = [];
   const eventRows: OutboxRow[] = [];
-  const failed: Array<{ id: number; message: string }> = [];
+  const failed: Array<{ id: number; attempts: number; message: string }> = [];
 
   for (const row of rows) {
     try {
@@ -73,7 +73,7 @@ Deno.serve(async (request) => {
       });
       eventRows.push(row);
     } catch (error) {
-      failed.push({ id: row.id, message: error instanceof Error ? error.message : "Account lookup failed" });
+      failed.push({ id: row.id, attempts: row.attempts, message: error instanceof Error ? error.message : "Account lookup failed" });
     }
   }
 
@@ -100,16 +100,18 @@ Deno.serve(async (request) => {
       if (updateError) throw new Error("R-Alpha accepted events but the outbox could not be marked delivered");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Attendance delivery failed";
-      await supabase.from("r_alpha_attendance_outbox")
-        .update({ attempts: eventRows.reduce((max, row) => Math.max(max, row.attempts), 0) + 1, last_error: message.slice(0, 500) })
-        .in("id", eventRows.map((row) => row.id));
+      for (const row of eventRows) {
+        await supabase.from("r_alpha_attendance_outbox")
+          .update({ attempts: row.attempts + 1, last_error: message.slice(0, 500) })
+          .eq("id", row.id);
+      }
       return Response.json({ error: message, delivered: 0, attempted: events.length }, { status: 502 });
     }
   }
 
   for (const item of failed) {
     await supabase.from("r_alpha_attendance_outbox")
-      .update({ attempts: item.id, last_error: item.message })
+      .update({ attempts: item.attempts + 1, last_error: item.message })
       .eq("id", item.id);
   }
 
