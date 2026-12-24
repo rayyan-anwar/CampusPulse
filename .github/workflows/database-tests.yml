@@ -39,23 +39,14 @@ jobs:
           from pathlib import Path
           import re
           migrations = sorted(Path('supabase/migrations').glob('*.sql'))
-          invalid = [path.name for path in migrations if not re.match(r'^\\d{14}_.+\\.sql      - name: Start isolated local Supabase stack
-        run: supabase start -x studio,edge-runtime,logflare,vector,imgproxy
-      - name: Reset local database from timestamped migrations
-        run: supabase db reset
-      - name: Run database security invariant tests
-        run: supabase test db
-      - name: Stop local Supabase stack
-        if: always()
-        run: supabase stop --no-backup
-, path.name)]
+          invalid = [path.name for path in migrations if not re.match(r'^\d{14}_.+\.sql$', path.name)]
           if invalid:
               raise SystemExit('Invalid migration filenames: ' + ', '.join(invalid))
           print(f'Validated {len(migrations)} timestamped migrations.')
           PY
       - name: Start isolated local Supabase stack
         run: supabase start -x studio,edge-runtime,logflare,vector,imgproxy
-      - name: Reset local database from normalized migrations
+      - name: Reset local database from timestamped migrations
         run: supabase db reset
       - name: Run database security invariant tests
         run: supabase test db
