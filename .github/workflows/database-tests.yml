@@ -1,6 +1,12 @@
 name: CampusPulse local database security tests
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
+      - '.github/workflows/database-tests.yml'
   pull_request:
     branches: [main]
     paths:
