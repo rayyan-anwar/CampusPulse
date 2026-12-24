@@ -29,8 +29,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
+        id: setup-supabase-cli
         with:
-          version: latest
+          version: 3.8.0
       - name: Initialize local Supabase configuration
         run: supabase init --force
       - name: Validate timestamped migration filenames
@@ -51,5 +52,5 @@ jobs:
       - name: Run database security invariant tests
         run: supabase test db
       - name: Stop local Supabase stack
-        if: always()
+        if: always() && steps.setup-supabase-cli.outcome == 'success'
         run: supabase stop --no-backup
