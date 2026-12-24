@@ -17,6 +17,7 @@ end; $$;
 revoke all on function public.teacher_profile_change_queue() from public;
 grant execute on function public.teacher_profile_change_queue() to authenticated;
 drop policy if exists "student and authorized reviewers read profile change requests" on public.student_profile_update_requests;
+drop policy if exists "student and admin read profile change requests" on public.student_profile_update_requests;
 create policy "student and admin read profile change requests" on public.student_profile_update_requests
 for select to authenticated using (
  student_id=auth.uid() or exists(
