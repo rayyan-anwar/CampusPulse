@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/native-builds.yml'
       - 'src-tauri/**'
+      - 'src/**'
       - 'package.json'
       - 'package-lock.json'
       - 'public/campuspulse-icon.svg'
