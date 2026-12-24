@@ -33,20 +33,20 @@ jobs:
           version: latest
       - name: Initialize local Supabase configuration
         run: supabase init --force
-      - name: Normalize legacy duplicate migration prefixes for local CLI
+      - name: Validate timestamped migration filenames
         run: |
           python - <<'PY'
           from pathlib import Path
+          import re
           migrations = sorted(Path('supabase/migrations').glob('*.sql'))
-          for version, path in enumerate(migrations, start=1):
-              suffix = path.name.split('_', 1)[1]
-              target = path.with_name(f'{version:04d}_{suffix}')
-              if path != target:
-                  path.rename(target)
+          invalid = [path.name for path in migrations if not re.match(r'^\d{14}_.+\.sql$', path.name)]
+          if invalid:
+              raise SystemExit('Invalid migration filenames: ' + ', '.join(invalid))
+          print(f'Validated {len(migrations)} timestamped migrations.')
           PY
       - name: Start isolated local Supabase stack
         run: supabase start -x studio,edge-runtime,logflare,vector,imgproxy
-      - name: Reset local database from normalized migrations
+      - name: Reset local database from timestamped migrations
         run: supabase db reset
       - name: Run database security invariant tests
         run: supabase test db
