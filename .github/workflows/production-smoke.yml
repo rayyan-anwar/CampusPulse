@@ -10,6 +10,15 @@ on:
       - 'public/**'
       - 'package.json'
       - 'package-lock.json'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/production-smoke.mjs'
+      - '.github/workflows/production-smoke.yml'
+      - 'src/**'
+      - 'public/**'
+      - 'package.json'
+      - 'package-lock.json'
   workflow_dispatch:
 
 permissions:
