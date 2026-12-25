@@ -7,6 +7,7 @@ const checks = [
     validate: async (response, body) => {
       for (const text of ["CampusPulse College", "Sign in securely", "Student"]) {
         if (!body.includes(text)) throw new Error(`Homepage is missing expected content: ${text}`);
+      }
       const requiredHeaders = {
         "x-content-type-options": "nosniff",
         "x-frame-options": "DENY",
@@ -22,12 +23,11 @@ const checks = [
       if (!response.headers.get("strict-transport-security")) {
         throw new Error("Strict-Transport-Security header is missing.");
       }
-      }
     },
   },
   {
     path: "/manifest.webmanifest",
-    validate: async (response, body) => {
+    validate: async (_response, body) => {
       const manifest = JSON.parse(body);
       if (!manifest.name?.includes("CampusPulse")) throw new Error("PWA manifest name is missing.");
       if (!Array.isArray(manifest.icons) || manifest.icons.length === 0) throw new Error("PWA manifest icons are missing.");
@@ -35,13 +35,13 @@ const checks = [
   },
   {
     path: "/campuspulse-icon.svg",
-    validate: async (response, body) => {
+    validate: async (_response, body) => {
       if (!body.includes("<svg")) throw new Error("CampusPulse SVG icon is invalid.");
     },
   },
   {
     path: "/campuspulse-mark.svg",
-    validate: async (response, body) => {
+    validate: async (_response, body) => {
       if (!body.includes("<svg")) throw new Error("CampusPulse brand mark is invalid.");
     },
   },
