@@ -1,4 +1,5 @@
-const base = (process.env.CAMPUSPULSE_BASE_URL || "https://campuspulse-rayyan-c818.vercel.app").replace(/\\/$/, "");
+const configuredBase = process.env.CAMPUSPULSE_BASE_URL || "https://campuspulse-rayyan-c818.vercel.app";
+const base = configuredBase.endsWith("/") ? configuredBase.slice(0, -1) : configuredBase;
 
 const checks = [
   {
