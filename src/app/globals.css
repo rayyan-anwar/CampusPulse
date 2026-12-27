@@ -823,3 +823,30 @@ body{
 @media print{
   .stat-card,.panel,.setup-card,.aurora-card,.auth-card{transform:none!important;box-shadow:none!important}
 }
+
+
+/* CampusPulse identity layer: calm campus teal, ink navy and paper surfaces. */
+:root{
+  --ink:#132d35;
+  --muted:#657b80;
+  --blue:#087f83;
+  --line:#dce9e7;
+  --bg:#f2f8f7;
+  --green:#16836b;
+}
+body{background:var(--bg);color:var(--ink)}
+.auth-aside{background:linear-gradient(145deg,#102f38 0%,#15545a 62%,#168078 100%)}
+.brand-mark{background:#dff4ef;color:#087f83}
+.auth-aside .brand-mark{background:#ffffff20;color:#e4fffa}
+.form input:focus,.inline-form input:focus{border-color:#42a6a0;box-shadow:0 0 0 3px #087f8319}
+.primary,.primary-link{background:#087f83;color:#fff}
+.secondary{background:#e4f2ef;color:#086c70}
+.role-pill{background:#e4f2ef;color:#086c70}
+.icon-button{background:#eaf2f1;color:#345d62}
+.stat-card,.panel{border-color:#dce9e7;box-shadow:0 8px 28px rgba(18,58,63,.035)}
+.code-box{background:#e9f5f2;color:#496b6c}
+.code-box strong{color:#087f83}
+@media(prefers-reduced-motion:no-preference){
+  .primary,.primary-link,.secondary,.icon-button{transition:background-color .18s ease,transform .18s ease,box-shadow .18s ease}
+  .primary:hover,.primary-link:hover{background:#066b70;box-shadow:0 7px 18px rgba(8,127,131,.18)}
+}
